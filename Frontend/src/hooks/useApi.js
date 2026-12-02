@@ -4,7 +4,9 @@ import { adminApi, bookingsApi, fieldsApi, reviewsApi, usersApi } from '../servi
 export const queryKeys = {
   fields: (params) => ['fields', params],
   field: (id) => ['field', id],
+  bookedSlots: (id, date) => ['booked-slots', id, date],
   fieldTypes: ['field-types'],
+  fieldFilterOptions: ['field-filter-options'],
   reviews: (id) => ['reviews', id],
   myBookings: ['bookings', 'mine'],
   booking: (id) => ['bookings', 'detail', id],
@@ -25,8 +27,20 @@ export function useField(id) {
   return useQuery({ queryKey: queryKeys.field(id), queryFn: () => fieldsApi.detail(id), enabled: Boolean(id) })
 }
 
+export function useBookedSlots(id, date) {
+  return useQuery({
+    queryKey: queryKeys.bookedSlots(id, date),
+    queryFn: () => fieldsApi.bookedSlots(id, date),
+    enabled: Boolean(id && date),
+  })
+}
+
 export function useFieldTypes(enabled = true) {
   return useQuery({ queryKey: queryKeys.fieldTypes, queryFn: fieldsApi.types, enabled })
+}
+
+export function useFieldFilterOptions(enabled = true) {
+  return useQuery({ queryKey: queryKeys.fieldFilterOptions, queryFn: fieldsApi.filterOptions, enabled })
 }
 
 export function useBooking(id) {
@@ -57,6 +71,7 @@ export function useCreateBooking() {
       client.invalidateQueries({ queryKey: queryKeys.myBookings }),
       client.invalidateQueries({ queryKey: ['fields'] }),
       client.invalidateQueries({ queryKey: ['field'] }),
+      client.invalidateQueries({ queryKey: ['booked-slots'] }),
     ]),
   })
 }
@@ -72,6 +87,7 @@ export function useBookingAction(action) {
       client.invalidateQueries({ queryKey: queryKeys.adminBookings }),
       client.invalidateQueries({ queryKey: ['fields'] }),
       client.invalidateQueries({ queryKey: ['field'] }),
+      client.invalidateQueries({ queryKey: ['booked-slots'] }),
     ]),
   })
 }

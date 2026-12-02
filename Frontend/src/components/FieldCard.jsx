@@ -2,10 +2,11 @@ import { ArrowUpRight, MapPin, Star } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { formatPrice } from '../utils/format.js'
 
-export default function FieldCard({ field }) {
+export default function FieldCard({ field, bookingDate }) {
+  const detailPath = bookingDate ? `/san/${field.id}?date=${encodeURIComponent(bookingDate)}` : `/san/${field.id}`
   return (
     <article className="group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-card dark:border-slate-800 dark:bg-slate-900">
-      <Link to={`/san/${field.id}`} className="block">
+      <Link to={detailPath} className="block">
         <div className="relative h-52 overflow-hidden bg-gradient-to-br from-[#129953] via-[#0e8a4a] to-[#0a6336]">
           {field.imageUrl && <img src={field.imageUrl} alt={field.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />}
           {!field.imageUrl && (

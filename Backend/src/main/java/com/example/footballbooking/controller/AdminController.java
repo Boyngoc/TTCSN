@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
+
 /**
  * REST API quản trị hệ thống (chỉ ADMIN, được chặn ở SecurityConfig).
  */
@@ -91,8 +93,10 @@ public class AdminController {
     }
 
     @GetMapping("/statistics")
-    @Operation(summary = "Thống kê tổng quan hệ thống")
-    public ResponseEntity<ApiResponse<StatisticsResponse>> statistics() {
-        return ResponseEntity.ok(ApiResponse.success(statisticsService.getStatistics()));
+    @Operation(summary = "Thống kê tổng quan hệ thống (hỗ trợ lọc theo khoảng ngày)")
+    public ResponseEntity<ApiResponse<StatisticsResponse>> statistics(
+            @RequestParam(required = false) LocalDate fromDate,
+            @RequestParam(required = false) LocalDate toDate) {
+        return ResponseEntity.ok(ApiResponse.success(statisticsService.getStatistics(fromDate, toDate)));
     }
 }

@@ -1,5 +1,6 @@
 package com.example.footballbooking.repository;
 
+import com.example.footballbooking.dto.booking.BookedSlotResponse;
 import com.example.footballbooking.entity.Booking;
 import com.example.footballbooking.enums.BookingStatus;
 import org.springframework.data.domain.Page;
@@ -12,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Collection;
+import java.util.List;
 
 /**
  * Truy cập dữ liệu booking.
@@ -58,4 +60,46 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     /** Tổng doanh thu từ các booking ở những trạng thái tính tiền (dùng cho thống kê). */
     @Query("SELECT COALESCE(SUM(b.totalPrice), 0) FROM Booking b WHERE b.status IN :statuses")
     BigDecimal sumTotalPriceByStatuses(@Param("statuses") Collection<BookingStatus> statuses);
+
+    /** Lấy danh sách khung giờ đã có người giữ chỗ trên một sân trong một ngày. */
+    @Query("""
+            SELECT new com.example.footballbooking.dto.booking.BookedSlotResponse(
+                b.bookingDate, b.startTime, b.endTime)
+            FROM Booking b
+            WHERE b.field.id = :fieldId
+              AND b.bookingDate = :bookingDate
+              AND b.status IN :activeStatuses
+            ORDER BY b.startTime ASC
+            """)
+    List<BookedSlotResponse> findBookedSlots(@Param("fieldId") Long fieldId,
+                                             @Param("bookingDate") LocalDate bookingDate,
+                                             @Param("activeStatuses") Collection<BookingStatus> activeStatuses);
+
+    /** Thống kê có lọc theo khoảng ngày thi đấu. */
+    @Query("""
+            SELECT COUNT(b) FROM Booking b
+            WHERE (:fromDate IS NULL OR b.bookingDate >= :fromDate)
+              AND (:toDate IS NULL OR b.bookingDate <= :toDate)
+            """)
+    long countInDateRange(@Param("fromDate") LocalDate fromDate, @Param("toDate") LocalDate toDate);
+
+    @Query("""
+            SELECT COUNT(b) FROM Booking b
+            WHERE b.status = :status
+              AND (:fromDate IS NULL OR b.bookingDate >= :fromDate)
+              AND (:toDate IS NULL OR b.bookingDate <= :toDate)
+            """)
+    long countByStatusInDateRange(@Param("status") BookingStatus status,
+                                  @Param("fromDate") LocalDate fromDate,
+                                  @Param("toDate") LocalDate toDate);
+
+    @Query("""
+            SELECT COALESCE(SUM(b.totalPrice), 0) FROM Booking b
+            WHERE b.status IN :statuses
+              AND (:fromDate IS NULL OR b.bookingDate >= :fromDate)
+              AND (:toDate IS NULL OR b.bookingDate <= :toDate)
+            """)
+    BigDecimal sumTotalPriceInDateRange(@Param("statuses") Collection<BookingStatus> statuses,
+                                        @Param("fromDate") LocalDate fromDate,
+                                        @Param("toDate") LocalDate toDate);
 }

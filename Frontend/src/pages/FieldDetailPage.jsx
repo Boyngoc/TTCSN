@@ -1,8 +1,8 @@
 import { ArrowLeft, Check, Clock, ExternalLink, MapPin, Phone, Star } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext.jsx'
-import { useCreateBooking, useField, useReviews } from '../hooks/useApi.js'
+import { useBookedSlots, useCreateBooking, useField, useReviews } from '../hooks/useApi.js'
 import { getErrorMessage } from '../services/api/client.js'
 import { formatDate, formatPrice, localToday } from '../utils/format.js'
 import { EmptyState, ErrorMessage, Loading, Notice } from '../components/Feedback.jsx'
@@ -29,13 +29,22 @@ const isPeakSlot = (start, end) => start >= PEAK_START && end <= PEAK_END
 
 export default function FieldDetailPage() {
   const { id } = useParams()
+  const [searchParams] = useSearchParams()
   const { user } = useAuth()
   const field = useField(id)
   const reviews = useReviews(id)
   const createBooking = useCreateBooking()
-  const [booking, setBooking] = useState({ bookingDate: localToday(), startTime: '', endTime: '' })
+  const today = localToday()
+  const paramDate = searchParams.get('date')
+  const initialDate = paramDate && paramDate >= today ? paramDate : today
+  const [booking, setBooking] = useState({ bookingDate: initialDate, startTime: '', endTime: '' })
+  const bookedSlotsQuery = useBookedSlots(id, booking.bookingDate)
+  const bookedSlots = bookedSlotsQuery.data || []
   const [success, setSuccess] = useState(null)
   const canBook = user?.role === 'USER'
+
+  const isSlotBooked = (start, end) =>
+    bookedSlots.some((slot) => slot.startTime < end && slot.endTime > start)
 
   // Kiểm tra xem ca giờ này đã trôi qua trong ngày hôm nay chưa
   const isPastSlot = (slotDate, startTime) => {
@@ -95,7 +104,7 @@ export default function FieldDetailPage() {
               min={localToday()} 
               required 
               value={booking.bookingDate} 
-              onChange={(e) => setBooking({ ...booking, bookingDate: e.target.value })} 
+              onChange={(e) => setBooking({ bookingDate: e.target.value, startTime: '', endTime: '' })} 
             />
           </label>
 
@@ -110,21 +119,28 @@ export default function FieldDetailPage() {
               {BOOKING_SLOTS.map((slot) => {
                 const isSelected = booking.startTime === slot.start && booking.endTime === slot.end
                 const isPast = isPastSlot(booking.bookingDate, slot.start)
+                const isBooked = isSlotBooked(slot.start, slot.end)
+                const isDisabled = isPast || isBooked
                 const isPeak = isPeakSlot(slot.start, slot.end)
-                const ratePerHour = isPeak ? PEAK_PRICE_PER_HOUR : Number(item.pricePerHour || 0)
+                const basePrice = Number(item.pricePerHour || 0)
+                const ratePerHour = isPeak ? Math.max(basePrice, PEAK_PRICE_PER_HOUR) : basePrice
                 const slotPrice = Math.round(ratePerHour * 1.5)
 
                 return (
                   <button
                     key={slot.id}
                     type="button"
-                    disabled={isPast}
+                    disabled={isDisabled}
                     onClick={() => setBooking({ ...booking, startTime: slot.start, endTime: slot.end })}
-                    className={`relative flex flex-col items-center justify-center rounded-2xl border p-3 text-center transition-all cursor-pointer ${
+                    className={`relative flex flex-col items-center justify-center rounded-2xl border p-3 text-center transition-all ${
+                      isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'
+                    } ${
                       isSelected
                         ? 'border-pitch-600 bg-pitch-50 text-pitch-900 ring-2 ring-pitch-600 shadow-sm dark:bg-pitch-950/70 dark:text-pitch-200 dark:ring-pitch-500'
+                        : isBooked
+                        ? 'border-rose-200 bg-rose-50/60 text-rose-400 opacity-75 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-400'
                         : isPast
-                        ? 'cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400 opacity-50 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-600'
+                        ? 'border-slate-100 bg-slate-50 text-slate-400 opacity-50 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-600'
                         : isPeak
                         ? 'border-amber-200 bg-amber-50/40 hover:border-amber-400 hover:bg-amber-50/70 text-slate-800 dark:border-amber-800/60 dark:bg-amber-950/20 dark:text-amber-200'
                         : 'border-slate-200 bg-white hover:border-pitch-300 hover:bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-pitch-500 dark:hover:bg-slate-700/60'
@@ -138,16 +154,20 @@ export default function FieldDetailPage() {
                     <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{slot.label}</span>
                     <span className="text-sm font-black tracking-tight">{slot.start} - {slot.end}</span>
                     <span className="mt-0.5 text-[11px] font-bold text-pitch-600 dark:text-pitch-400">{formatPrice(slotPrice)}</span>
-                    {isPeak ? (
+                    {isBooked ? (
+                      <span className="mt-0.5 rounded-full bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-700 dark:bg-rose-900/50 dark:text-rose-300">
+                        Đã có người đặt
+                      </span>
+                    ) : isPeak ? (
                       <span className="mt-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
-                        17h-21h30 (350k/h)
+                        {basePrice > PEAK_PRICE_PER_HOUR ? `${formatPrice(ratePerHour)}/h` : '17h-21h30 (350k/h)'}
                       </span>
                     ) : (
                       <span className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">
                         {formatPrice(item.pricePerHour)}/h
                       </span>
                     )}
-                    {isPast && <span className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">Đã qua giờ</span>}
+                    {!isBooked && isPast && <span className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">Đã qua giờ</span>}
                   </button>
                 )
               })}
@@ -158,7 +178,8 @@ export default function FieldDetailPage() {
           {booking.startTime && booking.endTime ? (
             (() => {
               const isPeakSelected = isPeakSlot(booking.startTime, booking.endTime)
-              const currentRate = isPeakSelected ? PEAK_PRICE_PER_HOUR : Number(item.pricePerHour || 0)
+              const basePrice = Number(item.pricePerHour || 0)
+              const currentRate = isPeakSelected ? Math.max(basePrice, PEAK_PRICE_PER_HOUR) : basePrice
               const currentTotal = Math.round(currentRate * 1.5)
               return (
                 <div className="rounded-2xl border border-pitch-200 bg-pitch-50/70 p-3.5 text-xs text-pitch-900 dark:border-pitch-800 dark:bg-pitch-950/40 dark:text-pitch-200 flex items-center justify-between">

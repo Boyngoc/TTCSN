@@ -1,6 +1,7 @@
 package com.example.footballbooking.repository;
 
 import com.example.footballbooking.entity.Field;
+import com.example.footballbooking.enums.ActiveStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,6 +11,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -33,4 +36,12 @@ public interface FieldRepository extends JpaRepository<Field, Long>, JpaSpecific
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT f FROM Field f WHERE f.id = :id")
     Optional<Field> findByIdForUpdate(@Param("id") Long id);
+
+    /** Lấy danh sách địa chỉ của các sân đang hoạt động để tổng hợp khu vực lọc. */
+    @Query("SELECT f.address FROM Field f WHERE f.status = :status")
+    List<String> findAddressesByStatus(@Param("status") ActiveStatus status);
+
+    /** Lấy các mức giá theo giờ khác nhau của các sân đang hoạt động. */
+    @Query("SELECT DISTINCT f.pricePerHour FROM Field f WHERE f.status = :status ORDER BY f.pricePerHour ASC")
+    List<BigDecimal> findDistinctPricesByStatus(@Param("status") ActiveStatus status);
 }

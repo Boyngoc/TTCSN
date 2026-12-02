@@ -2,7 +2,10 @@ package com.example.footballbooking.service.impl;
 
 import com.example.footballbooking.dto.PageResponse;
 import com.example.footballbooking.dto.field.CreateFieldRequest;
+import com.example.footballbooking.dto.field.FieldFilterOptionsResponse;
+import com.example.footballbooking.dto.field.FieldFilterOptionsResponse.PriceRangeOption;
 import com.example.footballbooking.dto.field.FieldResponse;
+import com.example.footballbooking.dto.field.FieldTypeResponse;
 import com.example.footballbooking.dto.field.UpdateFieldRequest;
 import com.example.footballbooking.entity.Field;
 import com.example.footballbooking.entity.FieldType;
@@ -27,6 +30,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.text.Collator;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * Hiện thực nghiệp vụ quản lý sân.
@@ -129,6 +139,69 @@ public class FieldServiceImpl implements FieldService {
     public PageResponse<FieldResponse> getByOwner(Long ownerId, Pageable pageable) {
         Page<Field> page = fieldRepository.findByOwnerId(ownerId, pageable);
         return PageResponse.from(page, FieldMapper::toResponse);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public FieldFilterOptionsResponse getFilterOptions() {
+        List<String> rawAddresses = fieldRepository.findAddressesByStatus(ActiveStatus.ACTIVE);
+        Map<String, Integer> areaCounts = new HashMap<>();
+        for (String addr : rawAddresses) {
+            String area = extractCityOrProvince(addr);
+            if (!area.isEmpty()) {
+                areaCounts.merge(area, 1, Integer::sum);
+            }
+        }
+        Collator viCollator = Collator.getInstance(Locale.forLanguageTag("vi-VN"));
+        List<String> areas = areaCounts.entrySet().stream()
+                .sorted(Comparator.<Map.Entry<String, Integer>>comparingInt(Map.Entry::getValue).reversed()
+                        .thenComparing(Map.Entry::getKey, viCollator))
+                .map(Map.Entry::getKey)
+                .toList();
+
+        List<FieldTypeResponse> fieldTypes = fieldTypeRepository.findAll().stream()
+                .filter(ft -> ft.getStatus() == ActiveStatus.ACTIVE)
+                .map(FieldMapper::toTypeResponse)
+                .toList();
+
+        List<BigDecimal> distinctPrices = fieldRepository.findDistinctPricesByStatus(ActiveStatus.ACTIVE);
+        List<PriceRangeOption> priceRanges = buildPriceRanges(distinctPrices);
+
+        return new FieldFilterOptionsResponse(areas, fieldTypes, priceRanges);
+    }
+
+    private String extractCityOrProvince(String address) {
+        if (address == null || address.isBlank()) {
+            return "";
+        }
+        String[] parts = address.split(",");
+        String raw = parts.length >= 2 && parts[parts.length - 1].trim().equalsIgnoreCase("Việt Nam")
+                ? parts[parts.length - 2].trim()
+                : parts[parts.length - 1].trim();
+        // Loại bỏ mã bưu chính dạng số đứng cuối (VD: "Hà Nội 100000" -> "Hà Nội")
+        return raw.replaceAll("\\s+\\d{4,6}$", "").trim();
+    }
+
+    private List<PriceRangeOption> buildPriceRanges(List<BigDecimal> prices) {
+        if (prices == null || prices.isEmpty()) {
+            return List.of();
+        }
+        List<PriceRangeOption> candidates = List.of(
+                new PriceRangeOption("under-300k", "Dưới 300.000 ₫/giờ", null, new BigDecimal("299999")),
+                new PriceRangeOption("300k-500k", "300.000 ₫ – 500.000 ₫/giờ", new BigDecimal("300000"), new BigDecimal("500000")),
+                new PriceRangeOption("500k-800k", "500.000 ₫ – 800.000 ₫/giờ", new BigDecimal("500001"), new BigDecimal("800000")),
+                new PriceRangeOption("over-800k", "Trên 800.000 ₫/giờ", new BigDecimal("800001"), null)
+        );
+        List<PriceRangeOption> available = new ArrayList<>();
+        for (PriceRangeOption option : candidates) {
+            boolean hasMatch = prices.stream().anyMatch(price ->
+                    (option.minPrice() == null || price.compareTo(option.minPrice()) >= 0)
+                            && (option.maxPrice() == null || price.compareTo(option.maxPrice()) <= 0));
+            if (hasMatch) {
+                available.add(option);
+            }
+        }
+        return available;
     }
 
     private Field findFieldOrThrow(Long fieldId) {

@@ -3,6 +3,7 @@ package com.example.footballbooking.service.impl;
 import com.example.footballbooking.dto.admin.StatisticsResponse;
 import com.example.footballbooking.enums.BookingStatus;
 import com.example.footballbooking.enums.Role;
+import com.example.footballbooking.exception.BadRequestException;
 import com.example.footballbooking.repository.BookingRepository;
 import com.example.footballbooking.repository.FieldRepository;
 import com.example.footballbooking.repository.UserRepository;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -40,19 +42,38 @@ public class StatisticsServiceImpl implements StatisticsService {
     @Override
     @Transactional(readOnly = true)
     public StatisticsResponse getStatistics() {
-        // Đếm số booking theo từng trạng thái
+        return getStatistics(null, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public StatisticsResponse getStatistics(LocalDate fromDate, LocalDate toDate) {
+        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+            throw new BadRequestException("Ngày bắt đầu không được sau ngày kết thúc");
+        }
+        boolean hasRange = fromDate != null || toDate != null;
+
         Map<BookingStatus, Long> bookingsByStatus = new EnumMap<>(BookingStatus.class);
         for (BookingStatus status : BookingStatus.values()) {
-            bookingsByStatus.put(status, bookingRepository.countByStatus(status));
+            long count = hasRange
+                    ? bookingRepository.countByStatusInDateRange(status, fromDate, toDate)
+                    : bookingRepository.countByStatus(status);
+            bookingsByStatus.put(status, count);
         }
 
-        BigDecimal totalRevenue = bookingRepository.sumTotalPriceByStatuses(REVENUE_STATUSES);
+        long totalBookings = hasRange
+                ? bookingRepository.countInDateRange(fromDate, toDate)
+                : bookingRepository.count();
+
+        BigDecimal totalRevenue = hasRange
+                ? bookingRepository.sumTotalPriceInDateRange(REVENUE_STATUSES, fromDate, toDate)
+                : bookingRepository.sumTotalPriceByStatuses(REVENUE_STATUSES);
 
         return new StatisticsResponse(
                 userRepository.countByRole(Role.USER),
                 userRepository.countByRole(Role.OWNER),
                 fieldRepository.count(),
-                bookingRepository.count(),
+                totalBookings,
                 bookingsByStatus,
                 totalRevenue
         );

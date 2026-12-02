@@ -2,10 +2,13 @@ package com.example.footballbooking.controller;
 
 import com.example.footballbooking.dto.ApiResponse;
 import com.example.footballbooking.dto.PageResponse;
+import com.example.footballbooking.dto.booking.BookedSlotResponse;
 import com.example.footballbooking.dto.field.CreateFieldRequest;
+import com.example.footballbooking.dto.field.FieldFilterOptionsResponse;
 import com.example.footballbooking.dto.field.FieldResponse;
 import com.example.footballbooking.dto.field.UpdateFieldRequest;
 import com.example.footballbooking.security.SecurityUtils;
+import com.example.footballbooking.service.BookingService;
 import com.example.footballbooking.service.FieldService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,6 +28,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
 
 /**
  * REST API sân bóng (xem công khai; tạo/sửa/xóa cần vai trò OWNER hoặc ADMIN).
@@ -35,9 +40,11 @@ import java.math.BigDecimal;
 public class FieldController {
 
     private final FieldService fieldService;
+    private final BookingService bookingService;
 
-    public FieldController(FieldService fieldService) {
+    public FieldController(FieldService fieldService, BookingService bookingService) {
         this.fieldService = fieldService;
+        this.bookingService = bookingService;
     }
 
     @GetMapping
@@ -56,10 +63,24 @@ public class FieldController {
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
+    @GetMapping("/filter-options")
+    @Operation(summary = "Lấy danh sách khu vực, loại sân và khoảng giá từ cơ sở dữ liệu")
+    public ResponseEntity<ApiResponse<FieldFilterOptionsResponse>> getFilterOptions() {
+        return ResponseEntity.ok(ApiResponse.success(fieldService.getFilterOptions()));
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Xem chi tiết sân")
     public ResponseEntity<ApiResponse<FieldResponse>> getById(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(fieldService.getById(id)));
+    }
+
+    @GetMapping("/{id}/booked-slots")
+    @Operation(summary = "Lấy danh sách khung giờ đã đặt của sân theo ngày")
+    public ResponseEntity<ApiResponse<List<BookedSlotResponse>>> bookedSlots(
+            @PathVariable Long id,
+            @RequestParam(required = false) LocalDate date) {
+        return ResponseEntity.ok(ApiResponse.success(bookingService.getBookedSlots(id, date)));
     }
 
     @PostMapping

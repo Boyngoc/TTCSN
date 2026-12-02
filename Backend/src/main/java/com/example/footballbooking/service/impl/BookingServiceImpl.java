@@ -1,6 +1,7 @@
 package com.example.footballbooking.service.impl;
 
 import com.example.footballbooking.dto.PageResponse;
+import com.example.footballbooking.dto.booking.BookedSlotResponse;
 import com.example.footballbooking.dto.booking.BookingResponse;
 import com.example.footballbooking.dto.booking.CreateBookingRequest;
 import com.example.footballbooking.entity.Booking;
@@ -189,6 +190,28 @@ public class BookingServiceImpl implements BookingService {
         return toPageResponse(page);
     }
 
+    @Override
+    @Transactional
+    public BookingResponse complete(Long ownerId, Long bookingId) {
+        Booking booking = findBookingOrThrow(bookingId);
+        verifyFieldOwner(booking, ownerId);
+        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw new ConflictException("Chỉ có thể hoàn thành lượt đặt đã xác nhận (CONFIRMED)");
+        }
+        booking.setStatus(BookingStatus.COMPLETED);
+        return toResponse(booking);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<BookedSlotResponse> getBookedSlots(Long fieldId, LocalDate date) {
+        if (!fieldRepository.existsById(fieldId)) {
+            throw new ResourceNotFoundException("Không tìm thấy sân bóng");
+        }
+        LocalDate targetDate = (date != null) ? date : LocalDate.now();
+        return bookingRepository.findBookedSlots(fieldId, targetDate, ACTIVE_BOOKING_STATUSES);
+    }
+
     // ============================ Hàm hỗ trợ nội bộ ============================
 
     /**
@@ -244,7 +267,7 @@ public class BookingServiceImpl implements BookingService {
                 .divide(BigDecimal.valueOf(MINUTES_PER_HOUR), 4, RoundingMode.HALF_UP);
 
         BigDecimal effectiveRate = (!start.isBefore(PEAK_START) && !end.isAfter(PEAK_END))
-                ? PEAK_PRICE_PER_HOUR
+                ? pricePerHour.max(PEAK_PRICE_PER_HOUR)
                 : pricePerHour;
 
         return effectiveRate.multiply(hours).setScale(0, RoundingMode.HALF_UP);

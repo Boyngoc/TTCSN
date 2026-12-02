@@ -56,4 +56,11 @@ public class OwnerBookingController {
         BookingResponse booking = bookingService.reject(SecurityUtils.getCurrentUserId(), id);
         return ResponseEntity.ok(ApiResponse.success("Đã từ chối lượt đặt", booking));
     }
+
+    @PostMapping("/{id}/complete")
+    @Operation(summary = "Đánh dấu lượt đặt đã hoàn thành")
+    public ResponseEntity<ApiResponse<BookingResponse>> complete(@PathVariable Long id) {
+        BookingResponse booking = bookingService.complete(SecurityUtils.getCurrentUserId(), id);
+        return ResponseEntity.ok(ApiResponse.success("Đã đánh dấu hoàn thành lượt đặt", booking));
+    }
 }

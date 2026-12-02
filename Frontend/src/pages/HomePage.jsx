@@ -19,9 +19,13 @@ import {
   Zap 
 } from 'lucide-react'
 import { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import FieldCard from '../components/FieldCard.jsx'
 import { useFields, useFieldTypes } from '../hooks/useApi.js'
+import { getErrorMessage } from '../services/api/client.js'
+import { contactApi } from '../services/api/resources.js'
+import { localToday } from '../utils/format.js'
 
 // Phân loại các quy mô sân bóng đá (Chuyên biệt 100% cho bóng đá)
 const FOOTBALL_TYPES = [
@@ -120,12 +124,23 @@ export default function HomePage() {
   // API sân bóng thực tế (3 sân đầu tiên hiển thị nổi bật như ảnh mẫu)
   const { data: fieldsData, isLoading } = useFields({ page: 0, size: 3 })
   const { data: typesData } = useFieldTypes()
+  const totalFieldsCount = fieldsData?.totalElements ?? 161
+
+  const contactMutation = useMutation({
+    mutationFn: contactApi.submit,
+    onSuccess: () => {
+      setContactSubmitted(true)
+      setContactForm({ fullName: '', phone: '', role: 'OWNER', message: '' })
+      setTimeout(() => setContactSubmitted(false), 5000)
+    },
+  })
 
   const handleSearchSubmit = (e) => {
     e.preventDefault()
     const params = new URLSearchParams()
     if (keyword.trim()) params.set('keyword', keyword.trim())
     if (fieldType) params.set('fieldType', fieldType)
+    if (bookingDate) params.set('date', bookingDate)
     navigate(`/san?${params.toString()}`)
   }
 
@@ -138,11 +153,7 @@ export default function HomePage() {
 
   const handleContactSubmit = (e) => {
     e.preventDefault()
-    setContactSubmitted(true)
-    setTimeout(() => {
-      setContactForm({ fullName: '', phone: '', role: 'OWNER', message: '' })
-      setContactSubmitted(false)
-    }, 4000)
+    contactMutation.mutate(contactForm)
   }
 
   return (
@@ -172,7 +183,7 @@ export default function HomePage() {
 
             {/* Mô tả: Chuyên biệt 100% cho bóng đá */}
             <p className="mt-5 text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed font-medium max-w-2xl">
-              Hệ thống kết nối hơn 160 cụm sân bóng đá cỏ nhân tạo và sân tiêu chuẩn khắp Hà Nội. Đặt lịch online nhanh chóng, ca 90 phút cố định, không lo trùng lịch, nhận xác nhận tức thì.
+              Hệ thống kết nối {totalFieldsCount} cụm sân bóng đá cỏ nhân tạo và sân tiêu chuẩn trên toàn quốc. Đặt lịch online nhanh chóng, ca 90 phút cố định, không lo trùng lịch, nhận xác nhận tức thì.
             </p>
 
             {/* 2 Nút hành động */}
@@ -188,15 +199,15 @@ export default function HomePage() {
                 to="/san"
                 className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 hover:border-slate-400 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
-                Xem tất cả 161 sân bóng
+                Xem tất cả {totalFieldsCount} sân bóng
               </Link>
             </div>
 
             {/* Thanh thống kê uy tín */}
             <div className="mt-12 grid grid-cols-2 gap-4 border-t border-emerald-200/80 pt-8 sm:grid-cols-4 max-w-xl dark:border-slate-800">
               <div>
-                <span className="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white">160+</span>
-                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5">Sân bóng Hà Nội</p>
+                <span className="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white">{totalFieldsCount}</span>
+                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5">Sân bóng đối tác</p>
               </div>
               <div>
                 <span className="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white">9 Ca</span>
@@ -280,6 +291,7 @@ export default function HomePage() {
                   <Calendar size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-pitch-600" />
                   <input
                     type="date"
+                    min={localToday()}
                     value={bookingDate}
                     onChange={(e) => setBookingDate(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-10 pr-4 py-3 text-sm text-slate-900 outline-none transition focus:border-pitch-600 focus:bg-white focus:ring-4 focus:ring-pitch-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -375,7 +387,7 @@ export default function HomePage() {
               to="/san"
               className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50/80 px-6 py-3 text-sm font-bold text-slate-800 shadow-sm transition hover:bg-slate-100 hover:border-pitch-600 hover:text-pitch-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-pitch-400 dark:hover:text-pitch-400"
             >
-              <span>Xem tất cả 161 sân bóng</span>
+              <span>Xem tất cả {totalFieldsCount} sân bóng</span>
               <ChevronRight size={16} />
             </Link>
           </div>
@@ -604,11 +616,18 @@ export default function HomePage() {
                       />
                     </div>
 
+                    {contactMutation.isError && (
+                      <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
+                        {getErrorMessage(contactMutation.error)}
+                      </div>
+                    )}
+
                     <button
                       type="submit"
-                      className="btn-primary w-full py-3.5 text-sm font-bold shadow-md shadow-pitch-600/25 cursor-pointer"
+                      disabled={contactMutation.isPending}
+                      className="btn-primary w-full py-3.5 text-sm font-bold shadow-md shadow-pitch-600/25 cursor-pointer disabled:opacity-60"
                     >
-                      Gửi thông tin liên hệ
+                      {contactMutation.isPending ? 'Đang gửi...' : 'Gửi thông tin liên hệ'}
                     </button>
                   </form>
                 )}

@@ -12,7 +12,9 @@ export const fieldsApi = {
   list: (params = {}) => unwrap(apiClient.get('/fields', { params: query(params) })),
   owner: (params = {}) => unwrap(apiClient.get('/owner/fields', { params })),
   detail: (id) => unwrap(apiClient.get(`/fields/${id}`)),
+  bookedSlots: (id, date) => unwrap(apiClient.get(`/fields/${id}/booked-slots`, { params: date ? { date } : {} })),
   types: () => unwrap(apiClient.get('/field-types')),
+  filterOptions: () => unwrap(apiClient.get('/fields/filter-options')),
   create: (payload) => unwrap(apiClient.post('/owner/fields', payload)),
   update: (id, payload) => unwrap(apiClient.put(`/owner/fields/${id}`, payload)),
   remove: (id) => unwrap(apiClient.delete(`/owner/fields/${id}`)),
@@ -26,6 +28,11 @@ export const bookingsApi = {
   cancel: (id) => unwrap(apiClient.post(`/bookings/${id}/cancel`)),
   confirm: (id) => unwrap(apiClient.post(`/owner/bookings/${id}/confirm`)),
   reject: (id) => unwrap(apiClient.post(`/owner/bookings/${id}/reject`)),
+  complete: (id) => unwrap(apiClient.post(`/owner/bookings/${id}/complete`)),
+}
+
+export const contactApi = {
+  submit: (payload) => unwrap(apiClient.post('/contact', payload)),
 }
 
 export const usersApi = {
@@ -39,7 +46,7 @@ export const reviewsApi = {
 }
 
 export const adminApi = {
-  statistics: () => unwrap(apiClient.get('/admin/statistics')),
+  statistics: (params = {}) => unwrap(apiClient.get('/admin/statistics', { params: query(params) })),
   users: (params = {}) => unwrap(apiClient.get('/admin/users', { params })),
   owners: (params = {}) => unwrap(apiClient.get('/admin/owners', { params })),
   fields: (params = {}) => unwrap(apiClient.get('/admin/fields', { params })),

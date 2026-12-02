@@ -2,6 +2,7 @@ package com.example.footballbooking.service;
 
 import com.example.footballbooking.dto.PageResponse;
 import com.example.footballbooking.dto.field.CreateFieldRequest;
+import com.example.footballbooking.dto.field.FieldFilterOptionsResponse;
 import com.example.footballbooking.dto.field.FieldResponse;
 import com.example.footballbooking.dto.field.UpdateFieldRequest;
 import org.springframework.data.domain.Pageable;
@@ -34,4 +35,7 @@ public interface FieldService {
 
     /** Danh sách sân của một chủ sân (mọi trạng thái), có phân trang. */
     PageResponse<FieldResponse> getByOwner(Long ownerId, Pageable pageable);
+
+    /** Tổng hợp các lựa chọn bộ lọc (khu vực, loại sân, khoảng giá) từ cơ sở dữ liệu. */
+    FieldFilterOptionsResponse getFilterOptions();
 }

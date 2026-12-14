@@ -262,6 +262,50 @@ MySQL không ánh xạ cổng ra máy thật để không đụng MySQL cài s�
 `docker compose logs -f backend`, dừng bằng `docker compose down`, xóa luôn dữ liệu bằng
 `docker compose down -v`.
 
+### 7.9. Xử lý sự cố thường gặp
+
+**`The JAVA_HOME environment variable is not defined correctly`**
+
+Lệnh `mvn` trên Windows (`mvn.cmd`) bắt buộc phải có biến `JAVA_HOME` trỏ đúng thư mục JDK. Lỗi
+này xảy ra khi biến chưa được đặt, hoặc trỏ tới một phiên bản JDK đã gỡ. Đặt tạm cho cửa sổ
+dòng lệnh hiện tại:
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.11'
+```
+
+```bash
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk    # Linux / macOS
+```
+
+Đặt vĩnh viễn trên Windows (thay đường dẫn cho khớp máy của bạn):
+
+```powershell
+[Environment]::SetEnvironmentVariable('JAVA_HOME','C:\Program Files\Java\jdk-21.0.11','User')
+```
+
+Kiểm tra lại bằng `mvn -v`, dòng `Java version` phải hiện 17 trở lên.
+
+**`Bind for 0.0.0.0:8080 failed: port is already allocated`**
+
+Cổng đã bị ứng dụng khác chiếm. Đổi cổng khi triển khai bằng Docker:
+
+```bash
+BACKEND_PORT=18080 FRONTEND_PORT=13000 docker compose up -d --build
+```
+
+Khi chạy thủ công thì đổi `SERVER_PORT` trong tệp `.env`.
+
+**Trang danh sách sân trống, không có sân nào**
+
+Chưa nạp dữ liệu sân. Xem mục 7.5b — phải chạy Backend một lần trước rồi mới import
+`Backend/docs/import_scanned_fields.sql`.
+
+**`sh: vite: not found` khi build Docker**
+
+Do thiếu tệp `.dockerignore` nên `node_modules` của máy thật bị copy đè vào image. Repo đã kèm sẵn
+`Frontend/.dockerignore`; nếu vẫn lỗi thì xóa cache bằng `docker compose build --no-cache frontend`.
+
 ## 8. Kiểm thử
 
 ```bash

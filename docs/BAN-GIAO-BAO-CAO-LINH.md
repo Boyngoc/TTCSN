@@ -215,6 +215,20 @@ công, không có ca nào thất bại hoặc bị bỏ qua, bao gồm 13 ca tro
 > **Ảnh Hình 3.7 mới:** Hoàng gửi riêng. Nếu cần tự chụp lại, chạy trong thư mục `Backend`:
 > `mvn clean test` rồi chụp phần `Tests run: 28, Failures: 0, Errors: 0, Skipped: 0` và `BUILD SUCCESS`.
 
+### 3.5.5. Xử lý một số sự cố thường gặp khi cài đặt
+
+Trong quá trình triển khai trên nhiều máy khác nhau, nhóm ghi nhận một số lỗi phổ biến cùng cách
+khắc phục như sau:
+
+| Sự cố | Nguyên nhân | Cách khắc phục |
+|---|---|---|
+| `The JAVA_HOME environment variable is not defined correctly` | Lệnh `mvn.cmd` trên Windows bắt buộc có biến `JAVA_HOME` trỏ đúng thư mục JDK; biến chưa đặt hoặc trỏ tới phiên bản JDK đã gỡ | Đặt lại biến, ví dụ `$env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.11'`, sau đó kiểm tra bằng `mvn -v` |
+| `Bind for 0.0.0.0:8080 failed: port is already allocated` | Cổng 8080 hoặc 3000 đã bị ứng dụng khác trên máy chiếm | Triển khai với cổng khác: `BACKEND_PORT=18080 FRONTEND_PORT=13000 docker compose up -d --build` |
+| Trang danh sách sân hiển thị trống | Chưa nạp dữ liệu sân bóng | Thực hiện Bước 4b: import `Backend/docs/import_scanned_fields.sql` sau khi Backend đã khởi động lần đầu |
+| `sh: vite: not found` khi build Docker | Thư mục `node_modules` của máy thật bị sao chép đè vào image | Repo đã kèm `.dockerignore`; nếu vẫn lỗi thì xóa cache bằng `docker compose build --no-cache frontend` |
+
+*(Bảng 3.16: Các sự cố thường gặp khi cài đặt hệ thống)*
+
 ---
 
 ## E. Phần CÒN LẠI của Linh (thuần báo cáo, không đụng mã nguồn)

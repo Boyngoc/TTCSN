@@ -5,14 +5,14 @@ Backend cho **Hệ thống quản lý và đặt sân bóng**, xây dựng theo 
 
 > Trạng thái: **Hoàn thiện toàn bộ backend** — Auth/JWT/Security, User, Field/Owner, Booking
 > (tự tính tiền, chống đặt trùng), Review, Admin/Statistics, Payment cơ bản, tìm kiếm & phân trang,
-> Swagger. 23 unit/integration test PASS.
+> Swagger. 28 unit/integration test PASS.
 
 ---
 
 ## 1. Project Overview
 Hệ thống cho phép người dùng tìm và đặt sân bóng, chủ sân (Owner) quản lý sân và
 xác nhận đơn đặt, quản trị viên (Admin) quản lý toàn hệ thống và xem thống kê.
-Backend cung cấp **RESTful API** cho Frontend **Next.js**.
+Backend cung cấp **RESTful API** cho Frontend **React 18 + Vite 5** (thư mục `Frontend/`).
 
 Luồng kiến trúc theo tài liệu học phần:
 
@@ -145,7 +145,7 @@ Collection Postman sẽ được bổ sung khi các API nghiệp vụ hoàn thi�
 ```bash
 mvn test
 ```
-23 test (unit + integration) chạy trên H2 in-memory (profile `test`) nên không cần MySQL.
+28 test (unit + integration) chạy trên H2 in-memory (profile `test`) nên không cần MySQL.
 Bao phủ: booking (tính tiền, trùng lịch, field không tồn tại/inactive, hủy), quyền sở hữu sân,
 đăng ký/đăng nhập, phân quyền 401/403, validation 400. Chi tiết: [docs/testing.md](docs/testing.md).
 

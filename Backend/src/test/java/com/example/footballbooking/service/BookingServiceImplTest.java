@@ -111,7 +111,7 @@ class BookingServiceImplTest {
     }
 
     @Test
-    @DisplayName("Đặt sân hợp lệ: tự tính đúng tiền, trạng thái PENDING, có tạo thanh toán")
+    @DisplayName("Đặt Ca 4 + Ca 5 (14:00 - 17:00): tự tính đúng tiền, trạng thái PENDING, có tạo thanh toán")
     void create_validBooking_success() {
         when(fieldRepository.findByIdForUpdate(FIELD_ID))
                 .thenReturn(Optional.of(sampleField(ActiveStatus.ACTIVE, "300000")));
@@ -120,17 +120,18 @@ class BookingServiceImplTest {
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sampleUser()));
         when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        BookingResponse response = bookingService.create(USER_ID, request(LocalTime.of(14, 0), LocalTime.of(16, 0)));
+        // Hai ca liền kề ngoài giờ vàng: Ca 4 (14:00 - 15:30) + Ca 5 (15:30 - 17:00) = 3 giờ
+        BookingResponse response = bookingService.create(USER_ID, request(LocalTime.of(14, 0), LocalTime.of(17, 0)));
 
-        // 300.000đ/giờ × 2 giờ = 600.000đ (Backend tự tính khung giờ thường)
-        assertThat(response.totalPrice()).isEqualByComparingTo("600000");
+        // 300.000đ/giờ × 3 giờ = 900.000đ (Backend tự tính theo khung giờ thường)
+        assertThat(response.totalPrice()).isEqualByComparingTo("900000");
         assertThat(response.status()).isEqualTo(BookingStatus.PENDING);
         assertThat(response.reviewed()).isFalse();
         verify(paymentRepository).save(any());
     }
 
     @Test
-    @DisplayName("Đặt sân khung giờ cao điểm 17h00 - 21h30: tự tính theo 350.000đ/giờ")
+    @DisplayName("Đặt Ca 6 (17:00 - 18:30) trong khung giờ vàng: tự tính theo 350.000đ/giờ")
     void create_peakHoursBooking_calculatesPeakPrice() {
         when(fieldRepository.findByIdForUpdate(FIELD_ID))
                 .thenReturn(Optional.of(sampleField(ActiveStatus.ACTIVE, "300000")));
@@ -139,7 +140,7 @@ class BookingServiceImplTest {
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sampleUser()));
         when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        // Ca 17:00 - 18:30 (1.5 giờ) × 350.000đ = 525.000đ
+        // Ca 6: 17:00 - 18:30 (90 phút = 1,5 giờ) × 350.000đ = 525.000đ
         BookingResponse response = bookingService.create(USER_ID, request(LocalTime.of(17, 0), LocalTime.of(18, 30)));
 
         assertThat(response.totalPrice()).isEqualByComparingTo("525000");

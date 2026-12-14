@@ -1,0 +1,20 @@
+# Phu thuoc cai tren may that (binary Windows) - KHONG duoc copy vao image,
+# neu khong se de len ban npm ci da cai trong container (loi "vite: not found").
+node_modules
+dist
+
+# Bien moi truong va nhat ky
+.env
+.env.*
+!.env.example
+npm-debug.log*
+
+# Docker
+Dockerfile
+.dockerignore
+
+# Khac
+.git
+.gitignore
+coverage
+docs

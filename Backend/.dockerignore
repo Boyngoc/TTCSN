@@ -1,0 +1,15 @@
+# Ban bien dich tren may that - image tu build lai bang Maven
+target
+
+# Bien moi truong (chua mat khau DB) - truyen qua docker-compose environment
+.env
+
+# Docker
+Dockerfile
+.dockerignore
+
+# Khac
+.git
+.gitignore
+mysql
+docs

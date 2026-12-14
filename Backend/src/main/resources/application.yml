@@ -48,7 +48,7 @@ app:
     # Thời hạn token, mặc định 24 giờ (tính bằng mili-giây)
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   cors:
-    # Danh sách origin của Frontend, cách nhau bằng dấu phẩy (Next.js mặc định cổng 3000)
+    # Danh sách origin của Frontend, cách nhau bằng dấu phẩy (Vite dev: 5173, bản Docker/Nginx: 3000)
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
 
 # Đường dẫn Swagger UI: http://localhost:8080/swagger-ui.html

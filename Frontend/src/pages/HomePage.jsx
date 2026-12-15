@@ -29,10 +29,10 @@ import { localToday } from '../utils/format.js'
 
 // Phân loại các quy mô sân bóng đá (Chuyên biệt 100% cho bóng đá)
 const FOOTBALL_TYPES = [
-  { id: '', name: 'Tất cả sân bóng', icon: '⚽', desc: '160+ cụm sân phủ khắp Hà Nội' },
-  { id: '1', name: 'Sân 5 người', icon: '🏃', desc: 'Mini phong trào, tốc độ cao' },
-  { id: '2', name: 'Sân 7 người', icon: '🏆', desc: 'Quy mô phổ biến nhất bóng đá phủi' },
-  { id: '3', name: 'Sân 11 người', icon: '🏟️', desc: 'Tiêu chuẩn thi đấu giải lớn' },
+  { id: '', name: 'Tất cả sân bóng', desc: '160+ cụm sân phủ khắp Hà Nội' },
+  { id: '1', name: 'Sân 5 người', desc: 'Mini phong trào, tốc độ cao' },
+  { id: '2', name: 'Sân 7 người', desc: 'Quy mô phổ biến nhất bóng đá phủi' },
+  { id: '3', name: 'Sân 11 người', desc: 'Tiêu chuẩn thi đấu giải lớn' },
 ]
 
 // Quy trình đặt sân bóng trong 3 bước
@@ -335,7 +335,6 @@ export default function HomePage() {
                       : 'border-slate-200/90 bg-white hover:border-pitch-400 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
                   }`}
                 >
-                  <span className="text-2xl mb-3">{type.icon}</span>
                   <span className="text-base font-extrabold text-slate-900 dark:text-white">
                     {type.name}
                   </span>

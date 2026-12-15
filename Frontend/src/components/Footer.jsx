@@ -36,7 +36,7 @@ export default function Footer() {
               </span>
               <div>
                 <p className="font-bold text-sm text-slate-900 dark:text-white">Giờ vàng minh bạch</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">17:00 - 21:30 chỉ 350.000 đ/giờ (525k/ca)</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">17:00 - 21:30 tăng +20% giá gốc</p>
               </div>
             </div>
 
@@ -135,7 +135,7 @@ export default function Footer() {
               </li>
               <li className="flex items-start gap-2 text-slate-600 dark:text-slate-400">
                 <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-pitch-600" />
-                <span><strong className="text-slate-800 dark:text-slate-200">Giờ cao điểm:</strong> 17:00 - 21:30 áp dụng giá 350.000 đ/giờ.</span>
+                <span><strong className="text-slate-800 dark:text-slate-200">Giờ cao điểm:</strong> 17:00 - 21:30 tăng +20% so với giá gốc.</span>
               </li>
               <li className="flex items-start gap-2 text-slate-600 dark:text-slate-400">
                 <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-pitch-600" />

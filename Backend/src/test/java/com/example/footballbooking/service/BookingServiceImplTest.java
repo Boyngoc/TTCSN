@@ -131,7 +131,7 @@ class BookingServiceImplTest {
     }
 
     @Test
-    @DisplayName("Đặt Ca 6 (17:00 - 18:30) trong khung giờ vàng: tự tính theo 350.000đ/giờ")
+    @DisplayName("Đặt Ca 6 (17:00 - 18:30) trong khung giờ vàng: tăng +20% giá gốc (× 1,2)")
     void create_peakHoursBooking_calculatesPeakPrice() {
         when(fieldRepository.findByIdForUpdate(FIELD_ID))
                 .thenReturn(Optional.of(sampleField(ActiveStatus.ACTIVE, "300000")));
@@ -140,10 +140,10 @@ class BookingServiceImplTest {
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sampleUser()));
         when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        // Ca 6: 17:00 - 18:30 (90 phút = 1,5 giờ) × 350.000đ = 525.000đ
+        // Ca 6: 17:00 - 18:30 (90 phút = 1,5 giờ) × (300.000đ + 20% = 360.000đ) = 540.000đ
         BookingResponse response = bookingService.create(USER_ID, request(LocalTime.of(17, 0), LocalTime.of(18, 30)));
 
-        assertThat(response.totalPrice()).isEqualByComparingTo("525000");
+        assertThat(response.totalPrice()).isEqualByComparingTo("540000");
     }
 
     @Test

@@ -1,22 +1,22 @@
-import { 
-  ArrowRight, 
-  Calendar, 
-  CheckCircle2, 
-  ChevronRight, 
-  Clock, 
-  Flame, 
-  Headphones, 
-  HelpCircle, 
-  Mail, 
-  MapPin, 
-  Phone, 
-  Search, 
-  ShieldCheck, 
-  Sparkles, 
-  Star, 
-  Trophy, 
-  Users, 
-  Zap 
+import {
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  Flame,
+  Headphones,
+  HelpCircle,
+  Mail,
+  MapPin,
+  Phone,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Trophy,
+  Users,
+  Zap
 } from 'lucide-react'
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
@@ -45,7 +45,7 @@ const THREE_STEPS = [
   {
     num: '2',
     title: 'Chọn ngày & Ca đá 90 phút',
-    desc: 'Xem chính xác 9 ca giờ còn trống, giờ vàng 17:00 – 21:30 hiển thị giá 350k/h minh bạch.',
+    desc: 'Xem chính xác 9 ca giờ còn trống, giờ vàng 17:00 – 21:30 hiển thị giá +20% minh bạch.',
   },
   {
     num: '3',
@@ -68,7 +68,7 @@ const WHY_US = [
   },
   {
     title: 'Giá giờ vàng minh bạch',
-    desc: 'Đơn giá niêm yết rõ ràng theo từng ca. Khung giờ cao điểm 17:00 – 21:30 chỉ 350.000 đ/giờ (525.000 đ/ca 90p).',
+    desc: 'Đơn giá niêm yết rõ ràng theo từng ca. Khung giờ cao điểm 17:00 – 21:30 tăng +20% so với giá gốc của sân.',
     icon: CheckCircle2,
   },
   {
@@ -158,18 +158,18 @@ export default function HomePage() {
 
   return (
     <div className="flex flex-col bg-white text-slate-900 transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100">
-      
+
       {/* =========================================================================
           1. HERO BANNER: Tông màu sáng sủa, tươi mát, chuyên nghiệp
          ========================================================================= */}
       <section className="relative overflow-hidden bg-gradient-to-b from-[#eaf7ef] via-[#f3faf5] to-white pt-14 pb-16 sm:pt-20 sm:pb-20 border-b border-emerald-100/70 dark:from-[#0a1f14] dark:via-[#0b1610] dark:to-[#0b1120] dark:border-slate-800">
-        
+
         {/* Họa tiết lưới sân bóng mờ nhẹ trang nhã */}
         <div className="absolute inset-0 opacity-40 pointer-events-none bg-[radial-gradient(#16a34a_1px,transparent_1px)] [background-size:28px_28px] dark:opacity-10" />
 
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center sm:text-left">
           <div className="max-w-3xl">
-            
+
             {/* Tag nhỏ trên cùng */}
             <div className="inline-flex items-center rounded-full border border-emerald-200 bg-white/90 px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-pitch-700 shadow-sm backdrop-blur dark:border-emerald-800/60 dark:bg-slate-900/80 dark:text-emerald-300">
               NỀN TẢNG ĐẶT SÂN BÓNG ĐÁ TRỰC TUYẾN 2026
@@ -204,7 +204,7 @@ export default function HomePage() {
             </div>
 
             {/* Thanh thống kê uy tín */}
-            <div className="mt-12 grid grid-cols-2 gap-4 border-t border-emerald-200/80 pt-8 sm:grid-cols-4 max-w-xl dark:border-slate-800">
+            <div className="mt-12 grid grid-cols-1 gap-4 border-t border-emerald-200/80 pt-8 sm:grid-cols-3 max-w-lg dark:border-slate-800">
               <div>
                 <span className="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white">{totalFieldsCount}</span>
                 <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5">Sân bóng đối tác</p>
@@ -212,10 +212,6 @@ export default function HomePage() {
               <div>
                 <span className="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white">9 Ca</span>
                 <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5">90 phút cố định/ngày</p>
-              </div>
-              <div>
-                <span className="text-2xl sm:text-3xl font-black text-pitch-600 dark:text-pitch-400">350k/h</span>
-                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5">Giờ vàng minh bạch</p>
               </div>
               <div>
                 <span className="text-2xl sm:text-3xl font-black text-amber-500 flex items-center justify-center sm:justify-start gap-1">
@@ -233,7 +229,7 @@ export default function HomePage() {
           2. KHU VỰC TÌM KIẾM & QUY MÔ SÂN BÓNG (NỀN XÁM NHẸ / TRẮNG ĐẬM: bg-slate-100/90)
          ========================================================================= */}
       <section className="w-full bg-slate-100/90 py-16 sm:py-20 border-b border-slate-200/90 dark:bg-slate-950/80 dark:border-slate-800">
-        
+
         {/* Hộp tìm sân nhanh (Tách rời độc lập, cách khoảng thoáng đãng với Hero phía trên) */}
         <div id="tim-san-nhanh" className="mx-auto max-w-5xl w-full px-4 sm:px-6">
           <form
@@ -329,11 +325,10 @@ export default function HomePage() {
                   key={type.name}
                   type="button"
                   onClick={() => handleTypeSelect(type.id)}
-                  className={`flex flex-col text-left rounded-2xl border p-5 transition-all cursor-pointer ${
-                    isSelected
+                  className={`flex flex-col text-left rounded-2xl border p-5 transition-all cursor-pointer ${isSelected
                       ? 'border-pitch-600 bg-pitch-50 shadow-md ring-2 ring-pitch-500/20 dark:bg-pitch-950/60 dark:border-pitch-500'
                       : 'border-slate-200/90 bg-white hover:border-pitch-400 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
-                  }`}
+                    }`}
                 >
                   <span className="text-base font-extrabold text-slate-900 dark:text-white">
                     {type.name}
@@ -511,7 +506,7 @@ export default function HomePage() {
         <div className="mx-auto max-w-6xl w-full px-4 sm:px-6 lg:px-8">
           <div className="rounded-[2.5rem] border border-slate-200/90 bg-slate-50/80 p-8 sm:p-12 shadow-sm dark:border-slate-800 dark:bg-slate-800/60">
             <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
-              
+
               {/* Cột trái: Thông tin liên hệ */}
               <div className="lg:col-span-5">
                 <p className="eyebrow">HỢP TÁC & HỖ TRỢ</p>

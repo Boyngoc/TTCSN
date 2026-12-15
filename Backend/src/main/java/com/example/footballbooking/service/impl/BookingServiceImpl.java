@@ -254,11 +254,11 @@ public class BookingServiceImpl implements BookingService {
 
     private static final LocalTime PEAK_START = LocalTime.of(17, 0);
     private static final LocalTime PEAK_END = LocalTime.of(21, 30);
-    private static final BigDecimal PEAK_PRICE_PER_HOUR = new BigDecimal("350000");
+    private static final BigDecimal PEAK_PRICE_MULTIPLIER = new BigDecimal("1.2");
 
     /**
      * Tính tổng tiền = đơn giá theo giờ × số giờ thuê.
-     * Khung giờ cao điểm từ 17:00 đến 21:30: áp dụng 350.000đ/giờ.
+     * Khung giờ cao điểm từ 17:00 đến 21:30: tăng +20% (× 1,2) so với giá gốc của sân.
      * Các khung giờ khác tính theo giá niêm yết của sân.
      */
     private BigDecimal calculateTotalPrice(BigDecimal pricePerHour, LocalTime start, LocalTime end) {
@@ -267,7 +267,7 @@ public class BookingServiceImpl implements BookingService {
                 .divide(BigDecimal.valueOf(MINUTES_PER_HOUR), 4, RoundingMode.HALF_UP);
 
         BigDecimal effectiveRate = (!start.isBefore(PEAK_START) && !end.isAfter(PEAK_END))
-                ? pricePerHour.max(PEAK_PRICE_PER_HOUR)
+                ? pricePerHour.multiply(PEAK_PRICE_MULTIPLIER)
                 : pricePerHour;
 
         return effectiveRate.multiply(hours).setScale(0, RoundingMode.HALF_UP);

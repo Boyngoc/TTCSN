@@ -202,7 +202,7 @@ Hoàng đã sửa test và chạy lại, kết quả: **Tests run: 28, Failures:
     vàng là Ca 4 (14:00 – 15:30) và Ca 5 (15:30 – 17:00), tổng cộng 3 giờ.
   - Kết quả: Backend tự tính ra số tiền 300.000 × 3 = 900.000đ, tạo đơn với trạng thái ban đầu là
     PENDING và gọi hàm lưu thông tin thanh toán. Một ca kiểm thử riêng cho khung giờ vàng kiểm tra
-    Ca 6 (17:00 – 18:30), áp dụng đơn giá 350.000đ/giờ cho 1,5 giờ, cho kết quả 525.000đ.
+    Ca 6 (17:00 – 18:30), tăng +20% giá gốc (300.000 × 1,2 = 360.000đ/giờ) cho 1,5 giờ, cho kết quả 540.000đ.
 
 **Thay đoạn ghi "23/23 ca" bằng:**
 

@@ -20,10 +20,10 @@ const BOOKING_SLOTS = [
   { id: 'slot-9', label: 'Ca 9', start: '21:30', end: '23:00' },
 ]
 
-// Khung giờ cao điểm từ 17:00 đến 21:30 áp dụng giá 350.000đ/giờ
+// Khung giờ cao điểm từ 17:00 đến 21:30 tăng +20% so với giá gốc
 const PEAK_START = '17:00'
 const PEAK_END = '21:30'
-const PEAK_PRICE_PER_HOUR = 350000
+const PEAK_PRICE_MULTIPLIER = 1.2
 
 const isPeakSlot = (start, end) => start >= PEAK_START && end <= PEAK_END
 
@@ -123,7 +123,7 @@ export default function FieldDetailPage() {
                 const isDisabled = isPast || isBooked
                 const isPeak = isPeakSlot(slot.start, slot.end)
                 const basePrice = Number(item.pricePerHour || 0)
-                const ratePerHour = isPeak ? Math.max(basePrice, PEAK_PRICE_PER_HOUR) : basePrice
+                const ratePerHour = isPeak ? Math.round(basePrice * PEAK_PRICE_MULTIPLIER) : basePrice
                 const slotPrice = Math.round(ratePerHour * 1.5)
 
                 return (
@@ -160,7 +160,7 @@ export default function FieldDetailPage() {
                       </span>
                     ) : isPeak ? (
                       <span className="mt-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
-                        {basePrice > PEAK_PRICE_PER_HOUR ? `${formatPrice(ratePerHour)}/h` : '17h-21h30 (350k/h)'}
+                        {`+20% (${formatPrice(ratePerHour)}/h)`}
                       </span>
                     ) : (
                       <span className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">
@@ -179,7 +179,7 @@ export default function FieldDetailPage() {
             (() => {
               const isPeakSelected = isPeakSlot(booking.startTime, booking.endTime)
               const basePrice = Number(item.pricePerHour || 0)
-              const currentRate = isPeakSelected ? Math.max(basePrice, PEAK_PRICE_PER_HOUR) : basePrice
+              const currentRate = isPeakSelected ? Math.round(basePrice * PEAK_PRICE_MULTIPLIER) : basePrice
               const currentTotal = Math.round(currentRate * 1.5)
               return (
                 <div className="rounded-2xl border border-pitch-200 bg-pitch-50/70 p-3.5 text-xs text-pitch-900 dark:border-pitch-800 dark:bg-pitch-950/40 dark:text-pitch-200 flex items-center justify-between">
@@ -188,7 +188,7 @@ export default function FieldDetailPage() {
                       <Clock size={14} /> Ca: {booking.startTime} – {booking.endTime} (90 phút)
                     </p>
                     <p className="text-[11px] text-pitch-700 dark:text-pitch-300 mt-1">
-                      Đơn giá: <strong>{formatPrice(currentRate)}/giờ</strong> {isPeakSelected && <span className="rounded-full bg-amber-100 dark:bg-amber-900/60 dark:text-amber-200 px-1.5 py-0.5 font-bold text-amber-800 ml-1">17h00 - 21h30</span>}
+                      Đơn giá: <strong>{formatPrice(currentRate)}/giờ</strong> {isPeakSelected && <span className="rounded-full bg-amber-100 dark:bg-amber-900/60 dark:text-amber-200 px-1.5 py-0.5 font-bold text-amber-800 ml-1">17h00 - 21h30 (+20%)</span>}
                     </p>
                     <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Ngày: {formatDate(booking.bookingDate)}</p>
                   </div>

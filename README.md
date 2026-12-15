@@ -96,9 +96,9 @@ Một ngày được chia thành **9 ca cố định, mỗi ca 90 phút**, từ 
 | Ca 3 | 09:00 – 10:30 | Ca 6 | 17:00 – 18:30 | Ca 9 | 21:30 – 23:00 |
 
 Tổng tiền **luôn được tính ở phía server** (`BookingServiceImpl.calculateTotalPrice`), không tin
-giá do client gửi lên. Khung **giờ vàng 17:00 – 21:30** áp dụng đơn giá 350.000đ/giờ; ngoài khung
-này tính theo giá niêm yết của sân. Ví dụ: Ca 4 + Ca 5 (14:00 – 17:00) trên sân 300.000đ/giờ
-= 3 giờ × 300.000 = **900.000đ**; Ca 6 (17:00 – 18:30) = 1,5 giờ × 350.000 = **525.000đ**.
+giá do client gửi lên. Khung **giờ vàng 17:00 – 21:30** tăng +20% (tức `× 1,2`) so với
+giá niêm yết của sân; ngoài khung này tính theo giá gốc. Ví dụ trên sân 300.000đ/giờ: Ca 4 + Ca 5
+(14:00 – 17:00) = 3 giờ × 300.000 = **900.000đ**; Ca 6 (17:00 – 18:30) = 1,5 giờ × 360.000 = **540.000đ**.
 
 ## 6. Chống đặt trùng – thiết kế cốt lõi
 

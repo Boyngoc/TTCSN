@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
 /**
- * Dữ liệu cập nhật hồ sơ cá nhân. Không cho phép đổi email/role/status qua API này.
+ * Dữ liệu cập nhật hồ sơ cá nhân. Không cho phép đổi email/số điện thoại/role/status qua API này.
  */
 public record UpdateUserRequest(
 

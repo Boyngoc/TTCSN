@@ -16,6 +16,9 @@ public record LoginResponse(
 ) {
 
     /** Thông tin người dùng rút gọn kèm trong phản hồi đăng nhập. */
-    public record UserSummary(Long id, String fullName, Role role) {
+    public record UserSummary(Long id, String fullName, Role role, boolean ownerApproved) {
+        public UserSummary(Long id, String fullName, Role role) {
+            this(id, fullName, role, true);
+        }
     }
 }

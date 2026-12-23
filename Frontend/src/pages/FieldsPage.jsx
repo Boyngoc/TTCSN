@@ -137,6 +137,7 @@ export default function FieldsPage() {
     fieldType: applied.fieldType,
     minPrice: selectedPriceRange?.minPrice ?? '',
     maxPrice: selectedPriceRange?.maxPrice ?? '',
+    date: bookingDate || '',
     page,
     size: 9,
   }

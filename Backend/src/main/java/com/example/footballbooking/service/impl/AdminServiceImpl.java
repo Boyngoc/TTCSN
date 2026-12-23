@@ -60,27 +60,40 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<UserResponse> getUsers(Pageable pageable) {
-        return PageResponse.from(userRepository.findByRole(Role.USER, pageable), UserMapper::toResponse);
+    public PageResponse<UserResponse> getUsers(String keyword, Pageable pageable) {
+        return PageResponse.from(
+                userRepository.searchUsersByRole(Role.USER, normalizeKeyword(keyword), pageable),
+                UserMapper::toResponse
+        );
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<UserResponse> getOwners(Pageable pageable) {
-        return PageResponse.from(userRepository.findByRole(Role.OWNER, pageable), UserMapper::toResponse);
+    public PageResponse<UserResponse> getOwners(String keyword, Pageable pageable) {
+        return PageResponse.from(
+                userRepository.findOwnersPrioritizingPending(Role.OWNER, normalizeKeyword(keyword), pageable),
+                UserMapper::toResponse
+        );
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<FieldResponse> getFields(Pageable pageable) {
-        return PageResponse.from(fieldRepository.findAll(pageable), FieldMapper::toResponse);
+    public PageResponse<FieldResponse> getFields(String keyword, Pageable pageable) {
+        return PageResponse.from(
+                fieldRepository.searchAdminFields(normalizeKeyword(keyword), pageable),
+                FieldMapper::toResponse
+        );
     }
 
     @Override
     @Transactional
-    public PageResponse<BookingResponse> getBookings(Pageable pageable) {
+    public PageResponse<BookingResponse> getBookings(String keyword, Pageable pageable) {
         bookingService.expireOverdueBookings();
-        Page<Booking> page = bookingRepository.findAllByOrderByCreatedAtDesc(pageable);
+        String kw = normalizeKeyword(keyword);
+        if (kw != null && kw.startsWith("#")) {
+            kw = kw.substring(1).trim();
+        }
+        Page<Booking> page = bookingRepository.searchAdminBookings(kw, pageable);
         List<Long> ids = page.getContent().stream().map(Booking::getId).toList();
         Set<Long> reviewed = ids.isEmpty() ? Set.of() : reviewRepository.findReviewedBookingIds(ids);
         return BookingMapper.toPageResponse(page, reviewed);
@@ -88,9 +101,9 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<ContactMessageResponse> getContactMessages(Pageable pageable) {
+    public PageResponse<ContactMessageResponse> getContactMessages(String keyword, Pageable pageable) {
         return PageResponse.from(
-                contactMessageRepository.findAllByOrderByCreatedAtDesc(pageable),
+                contactMessageRepository.searchContacts(normalizeKeyword(keyword), pageable),
                 msg -> new ContactMessageResponse(
                         msg.getId(),
                         msg.getFullName(),
@@ -100,6 +113,12 @@ public class AdminServiceImpl implements AdminService {
                         msg.getCreatedAt()
                 )
         );
+    }
+
+    private String normalizeKeyword(String keyword) {
+        if (keyword == null) return null;
+        String trimmed = keyword.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     @Override
@@ -112,6 +131,18 @@ public class AdminServiceImpl implements AdminService {
         }
         user.setStatus(status);
         return UserMapper.toResponse(userRepository.save(user));
+    }
+
+    @Override
+    @Transactional
+    public UserResponse updateOwnerApproval(Long ownerId, boolean approved) {
+        User owner = userRepository.findById(ownerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản chủ sân"));
+        if (owner.getRole() != Role.OWNER) {
+            throw new BadRequestException("Tài khoản này không phải vai trò chủ sân");
+        }
+        owner.setOwnerApproved(approved);
+        return UserMapper.toResponse(userRepository.save(owner));
     }
 
     @Override

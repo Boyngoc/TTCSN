@@ -15,6 +15,9 @@ public record UserResponse(
         String phone,
         Role role,
         UserStatus status,
+        boolean ownerApproved,
+        String ownerVerificationNote,
+        LocalDateTime ownerVerificationSubmittedAt,
         LocalDateTime createdAt
 ) {
 }

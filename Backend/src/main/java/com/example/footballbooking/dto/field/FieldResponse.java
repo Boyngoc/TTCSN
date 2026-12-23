@@ -20,6 +20,7 @@ public record FieldResponse(
         String phone,
         String mapLink,
         ActiveStatus status,
+        boolean fullyBooked,
         FieldTypeResponse fieldType,
         OwnerSummary owner,
         Double averageRating,

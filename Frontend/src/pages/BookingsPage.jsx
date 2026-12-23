@@ -1,39 +1,21 @@
 import { CalendarClock, CheckCircle2, Clock, Eye, MapPin, QrCode, Star, XCircle } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import DepositQrModal, { formatCountdown, getRemainingSeconds } from '../components/DepositQrModal.jsx'
+import DepositQrModal, { formatCountdown, getRemainingSeconds, useHoldCountdown } from '../components/DepositQrModal.jsx'
 import { EmptyState, ErrorMessage, Loading, Notice } from '../components/Feedback.jsx'
 import PageHeading from '../components/PageHeading.jsx'
-import { useBookingAction, useCreateReview, useMyBookings } from '../hooks/useApi.js'
+import ReviewForm from '../components/ReviewForm.jsx'
+import { useBookingAction, useMyBookings } from '../hooks/useApi.js'
 import { getErrorMessage } from '../services/api/client.js'
 import { bookingsApi } from '../services/api/resources.js'
 import { formatDate, formatPrice, statusLabel } from '../utils/format.js'
 
 const canCancel = (status) => ['PENDING', 'CONFIRMED'].includes(status)
-const reviewableStatus = (status) => ['CONFIRMED', 'COMPLETED'].includes(status)
+const reviewableStatus = (status) => status === 'COMPLETED'
 const canReview = (booking) => reviewableStatus(booking.status) && !booking.reviewed
 
 function HoldBadge({ booking, onOpenQr, onExpired }) {
-  const [remaining, setRemaining] = useState(() => getRemainingSeconds(booking.holdExpiresAt))
-
-  useEffect(() => {
-    const initial = getRemainingSeconds(booking.holdExpiresAt)
-    setRemaining(initial)
-    if (booking.status !== 'PENDING' || booking.depositConfirmed || !booking.holdExpiresAt) return
-    if (initial <= 0) {
-      onExpired?.()
-      return
-    }
-    const timer = setInterval(() => {
-      const next = getRemainingSeconds(booking.holdExpiresAt)
-      setRemaining(next)
-      if (next <= 0) {
-        clearInterval(timer)
-        onExpired?.()
-      }
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [booking.holdExpiresAt, booking.status, booking.depositConfirmed, onExpired])
+  const remaining = useHoldCountdown(booking, { onExpired })
 
   if (booking.status !== 'PENDING') return null
   if (booking.depositConfirmed) {
@@ -60,61 +42,6 @@ function HoldBadge({ booking, onOpenQr, onExpired }) {
       <Clock size={13} />
       Chờ đặt cọc · {formatCountdown(remaining)}
     </button>
-  )
-}
-
-function ReviewForm({ booking, onDone }) {
-  const [rating, setRating] = useState('5')
-  const [comment, setComment] = useState('')
-  const review = useCreateReview(booking.fieldId)
-  return (
-    <form
-      className="mt-4 grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-[140px_1fr_auto] dark:bg-slate-800"
-      onSubmit={(event) => {
-        event.preventDefault()
-        review.mutate(
-          { bookingId: booking.id, rating: Number(rating), comment: comment.trim() || null },
-          { onSuccess: onDone }
-        )
-      }}
-    >
-      <label className="field-label" htmlFor={`review-rating-${booking.id}`}>
-        Điểm đánh giá
-        <select
-          id={`review-rating-${booking.id}`}
-          name="rating"
-          className="input-control"
-          value={rating}
-          onChange={(event) => setRating(event.target.value)}
-        >
-          {[5, 4, 3, 2, 1].map((score) => (
-            <option key={score} value={score}>
-              {score} sao
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field-label" htmlFor={`review-comment-${booking.id}`}>
-        Nhận xét
-        <input
-          id={`review-comment-${booking.id}`}
-          name="comment"
-          className="input-control"
-          value={comment}
-          maxLength={1000}
-          onChange={(event) => setComment(event.target.value)}
-          placeholder="Chia sẻ trải nghiệm của bạn"
-        />
-      </label>
-      <button className="btn-primary self-end cursor-pointer" disabled={review.isPending}>
-        {review.isPending ? 'Đang gửi...' : 'Gửi đánh giá'}
-      </button>
-      {review.isError && (
-        <div className="sm:col-span-3">
-          <ErrorMessage message={getErrorMessage(review.error)} />
-        </div>
-      )}
-    </form>
   )
 }
 
@@ -166,7 +93,7 @@ export default function BookingsPage() {
               const needsDeposit =
                 booking.status === 'PENDING' &&
                 !booking.depositConfirmed &&
-                getRemainingSeconds(booking.holdExpiresAt) > 0
+                getRemainingSeconds(booking) > 0
               return (
                 <article
                   key={booking.id}
@@ -253,6 +180,7 @@ export default function BookingsPage() {
                   {reviewing === booking.id && (
                     <ReviewForm
                       booking={booking}
+                      onCancel={() => setReviewing(null)}
                       onDone={() => {
                         setReviewing(null)
                         setMessage('Cảm ơn bạn đã gửi đánh giá.')

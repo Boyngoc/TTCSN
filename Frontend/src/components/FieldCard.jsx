@@ -16,8 +16,16 @@ export default function FieldCard({ field, bookingDate }) {
               </span>
             </div>
           )}
-          <span className={`absolute left-4 top-4 rounded-full px-3 py-1 text-xs font-bold ${field.status === 'ACTIVE' ? 'bg-white text-pitch-700 dark:bg-slate-900 dark:text-pitch-400' : 'bg-slate-900/75 text-white'}`}>
-            {field.status === 'ACTIVE' ? 'Nhận đặt sân' : 'Tạm ngưng'}
+          <span
+            className={`absolute left-4 top-4 rounded-full px-3 py-1 text-xs font-bold shadow-sm ${
+              field.status !== 'ACTIVE'
+                ? 'bg-slate-900/75 text-white'
+                : field.fullyBooked
+                ? 'bg-rose-600 text-white'
+                : 'bg-white text-pitch-700 dark:bg-slate-900 dark:text-pitch-400'
+            }`}
+          >
+            {field.status !== 'ACTIVE' ? 'Tạm ngưng' : field.fullyBooked ? 'Đã hết sân' : 'Nhận đặt sân'}
           </span>
           {field.fieldType?.name && (
             <span className="absolute bottom-4 left-4 rounded-full bg-slate-950/40 px-3 py-1 text-xs font-semibold text-white backdrop-blur">

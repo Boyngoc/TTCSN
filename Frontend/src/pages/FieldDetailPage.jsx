@@ -1,11 +1,12 @@
 import { ArrowLeft, Check, Clock, ExternalLink, MapPin, Phone, QrCode, Star } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import DepositQrModal, { formatCountdown, getRemainingSeconds } from '../components/DepositQrModal.jsx'
+import DepositQrModal, { formatCountdown, useHoldCountdown } from '../components/DepositQrModal.jsx'
 import { EmptyState, ErrorMessage, Loading, Notice } from '../components/Feedback.jsx'
+import ReviewForm from '../components/ReviewForm.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useSiteSettings } from '../contexts/SiteSettingsContext.jsx'
-import { useBookedSlots, useCreateBooking, useField, useReviews } from '../hooks/useApi.js'
+import { useBookedSlots, useCreateBooking, useField, useMyBookings, useReviews } from '../hooks/useApi.js'
 import { getErrorMessage } from '../services/api/client.js'
 import { bookingsApi } from '../services/api/resources.js'
 import { formatDate, formatPrice, localToday, statusLabel } from '../utils/format.js'
@@ -45,33 +46,28 @@ export default function FieldDetailPage() {
   const bookedSlotsQuery = useBookedSlots(id, booking.bookingDate)
   const bookedSlots = bookedSlotsQuery.data || []
   const [createdBooking, setCreatedBooking] = useState(null)
-  const [holdRemaining, setHoldRemaining] = useState(0)
   const [showQrModal, setShowQrModal] = useState(false)
+  const [reviewNotice, setReviewNotice] = useState('')
   const canBook = user?.role === 'USER'
+  const myBookingsQuery = useMyBookings(0, { size: 100, enabled: canBook })
+  const fieldIdNum = Number(id)
+  const completedBookingsForField = (myBookingsQuery.data?.content || []).filter(
+    (b) => Number(b.fieldId) === fieldIdNum && b.status === 'COMPLETED'
+  )
+  const reviewableBookings = completedBookingsForField.filter((b) => !b.reviewed)
+  const hasReviewedAllCompleted = completedBookingsForField.length > 0 && reviewableBookings.length === 0
 
-  useEffect(() => {
-    if (!createdBooking || createdBooking.status !== 'PENDING' || createdBooking.depositConfirmed || !createdBooking.holdExpiresAt) {
-      setHoldRemaining(0)
-      return
-    }
-    const updateRemaining = () => {
-      const next = getRemainingSeconds(createdBooking.holdExpiresAt)
-      setHoldRemaining(next)
-      if (next <= 0) {
-        bookingsApi
-          .detail(createdBooking.id)
-          .then((latest) => setCreatedBooking(latest))
-          .catch(() => {})
-        bookedSlotsQuery.refetch()
-      }
-      return next
-    }
-    if (updateRemaining() <= 0) return
-    const timer = setInterval(() => {
-      if (updateRemaining() <= 0) clearInterval(timer)
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [createdBooking?.id, createdBooking?.status, createdBooking?.depositConfirmed, createdBooking?.holdExpiresAt])
+  const holdRemaining = useHoldCountdown(createdBooking, {
+    active: !showQrModal,
+    onExpired: () => {
+      if (!createdBooking?.id) return
+      bookingsApi
+        .detail(createdBooking.id)
+        .then((latest) => setCreatedBooking(latest))
+        .catch(() => { })
+      bookedSlotsQuery.refetch()
+    },
+  })
 
   const isSlotBooked = (start, end) =>
     bookedSlots.some((slot) => slot.startTime < end && slot.endTime > start)
@@ -114,11 +110,15 @@ export default function FieldDetailPage() {
     )
   }
   const item = field.data
+  const isFullForSelectedDate =
+    item.status === 'ACTIVE' &&
+    bookedSlots.length > 0 &&
+    BOOKING_SLOTS.every((slot) => isSlotBooked(slot.start, slot.end) || isPastSlot(booking.bookingDate, slot.start))
   const canReopenDeposit =
     createdBooking &&
     createdBooking.status === 'PENDING' &&
     !createdBooking.depositConfirmed &&
-    getRemainingSeconds(createdBooking.holdExpiresAt) > 0
+    holdRemaining > 0
 
   return (
     <div className="page-wrap">
@@ -151,12 +151,14 @@ export default function FieldDetailPage() {
               </span>
               <span
                 className={`rounded-full px-3 py-1 text-xs font-bold ${
-                  item.status === 'ACTIVE'
-                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                  item.status !== 'ACTIVE'
+                    ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                    : isFullForSelectedDate
+                    ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                    : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                 }`}
               >
-                {item.status === 'ACTIVE' ? 'Đang nhận đặt' : 'Tạm ngưng'}
+                {item.status !== 'ACTIVE' ? 'Tạm ngưng' : isFullForSelectedDate ? 'Đã hết sân' : 'Đang nhận đặt'}
               </span>
             </div>
             <h1 className="mt-4 text-3xl font-black text-slate-950 dark:text-white sm:text-4xl">{item.name}</h1>
@@ -213,7 +215,7 @@ export default function FieldDetailPage() {
           <p className="eyebrow">Đặt lịch sân</p>
           <h2 className="mt-2 text-2xl font-black text-slate-950 dark:text-white">Chọn ca thi đấu</h2>
           <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Mỗi ca cố định 90 phút. Sau khi bấm đặt ca, khung giờ sẽ được <strong className="text-slate-700 dark:text-slate-200">giữ chỗ trong 5 phút</strong> để bạn quét VietQR đặt cọc.
+            Mỗi ca cố định 90 phút. Sau khi bấm đặt ca, khung giờ sẽ được <strong className="text-slate-700 dark:text-slate-200">giữ chỗ trong 5 phút</strong> để bạn quét đặt cọc.
           </p>
 
           {createdBooking && (
@@ -293,19 +295,17 @@ export default function FieldDetailPage() {
                         type="button"
                         disabled={isDisabled}
                         onClick={() => setBooking({ ...booking, startTime: slot.start, endTime: slot.end })}
-                        className={`relative flex flex-col items-center justify-center rounded-2xl border p-3 text-center transition-all ${
-                          isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'
-                        } ${
-                          isSelected
+                        className={`relative flex flex-col items-center justify-center rounded-2xl border p-3 text-center transition-all ${isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'
+                          } ${isSelected
                             ? 'border-pitch-600 bg-pitch-50 text-pitch-900 ring-2 ring-pitch-600 shadow-sm dark:bg-pitch-950/70 dark:text-pitch-200 dark:ring-pitch-500'
                             : isBooked
-                            ? 'border-rose-200 bg-rose-50/60 text-rose-500 opacity-80 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300'
-                            : isPast
-                            ? 'border-slate-200 bg-slate-50 text-slate-400 opacity-65 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400'
-                            : isPeak
-                            ? 'border-amber-200 bg-amber-50/40 hover:border-amber-400 hover:bg-amber-50/70 text-slate-800 dark:border-amber-800/60 dark:bg-amber-950/25 dark:text-amber-100'
-                            : 'border-slate-200 bg-white hover:border-pitch-300 hover:bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-pitch-500 dark:hover:bg-slate-700/60'
-                        }`}
+                              ? 'border-rose-200 bg-rose-50/60 text-rose-500 opacity-80 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300'
+                              : isPast
+                                ? 'border-slate-200 bg-slate-50 text-slate-400 opacity-65 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400'
+                                : isPeak
+                                  ? 'border-amber-200 bg-amber-50/40 hover:border-amber-400 hover:bg-amber-50/70 text-slate-800 dark:border-amber-800/60 dark:bg-amber-950/25 dark:text-amber-100'
+                                  : 'border-slate-200 bg-white hover:border-pitch-300 hover:bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-pitch-500 dark:hover:bg-slate-700/60'
+                          }`}
                       >
                         {isSelected && (
                           <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-pitch-600 text-white">
@@ -369,6 +369,10 @@ export default function FieldDetailPage() {
                     </div>
                   )
                 })()
+              ) : isFullForSelectedDate ? (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-center text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+                  Sân đã hết lịch trong ngày {formatDate(booking.bookingDate)}. Vui lòng chọn ngày khác.
+                </div>
               ) : (
                 <div className="rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                   Vui lòng bấm chọn một ca giờ ở trên để đặt sân.
@@ -378,13 +382,22 @@ export default function FieldDetailPage() {
               <button
                 type="submit"
                 className="btn-primary w-full justify-center cursor-pointer"
-                disabled={createBooking.isPending || !item.status || item.status !== 'ACTIVE' || !booking.startTime || !booking.endTime}
+                disabled={
+                  createBooking.isPending ||
+                  !item.status ||
+                  item.status !== 'ACTIVE' ||
+                  isFullForSelectedDate ||
+                  !booking.startTime ||
+                  !booking.endTime
+                }
               >
                 {createBooking.isPending
                   ? 'Đang giữ chỗ & tạo mã QR...'
+                  : isFullForSelectedDate
+                  ? 'Đã hết sân trong ngày này'
                   : booking.startTime
-                  ? `Đặt ca (${booking.startTime} - ${booking.endTime})`
-                  : 'Chọn ca để đặt sân'}
+                    ? `Đặt ca (${booking.startTime} - ${booking.endTime})`
+                    : 'Chọn ca để đặt sân'}
               </button>
             </form>
           ) : (
@@ -411,7 +424,56 @@ export default function FieldDetailPage() {
 
         {/* Cột 1 hàng 2 trên desktop / Khối 3 trên mobile: Đánh giá */}
         <section className="lg:col-start-1">
-          <h2 className="text-xl font-black text-slate-900 dark:text-white">Đánh giá từ người chơi</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xl font-black text-slate-900 dark:text-white">Đánh giá từ người chơi</h2>
+            {item.averageRating != null && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
+                <Star size={14} fill="currentColor" />
+                {Number(item.averageRating).toFixed(1)}/5 ({item.reviewCount || 0} đánh giá)
+              </span>
+            )}
+          </div>
+
+          {reviewNotice && (
+            <div className="mt-4">
+              <Notice>{reviewNotice}</Notice>
+            </div>
+          )}
+
+          {canBook && reviewableBookings.length > 0 && (
+            <div className="mt-4">
+              <p className="text-sm font-semibold text-pitch-700 dark:text-pitch-300">
+                Bạn đã hoàn thành trận bóng tại sân này — hãy để lại đánh giá của bạn:
+              </p>
+              <ReviewForm
+                bookings={reviewableBookings}
+                fieldId={fieldIdNum}
+                onDone={() => {
+                  setReviewNotice('Cảm ơn bạn đã gửi đánh giá cho sân bóng!')
+                  reviews.refetch()
+                  field.refetch()
+                  myBookingsQuery.refetch()
+                }}
+              />
+            </div>
+          )}
+
+          {canBook && reviewableBookings.length === 0 && !myBookingsQuery.isLoading && (
+            <p className="mt-3 rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
+              {hasReviewedAllCompleted
+                ? 'Bạn đã gửi đánh giá cho tất cả các trận bóng đã hoàn thành tại sân này.'
+                : 'Chỉ người chơi đã đặt sân và hoàn thành trận bóng tại sân này mới có thể gửi đánh giá.'}
+            </p>
+          )}
+
+          {!canBook && (
+            <p className="mt-3 rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
+              {user
+                ? 'Chỉ tài khoản người chơi sau khi đặt sân và hoàn thành trận bóng mới có thể gửi đánh giá.'
+                : 'Đăng nhập bằng tài khoản người chơi và hoàn thành trận bóng tại sân này để gửi đánh giá.'}
+            </p>
+          )}
+
           {reviews.isLoading ? (
             <Loading />
           ) : reviews.isError ? (
@@ -425,14 +487,27 @@ export default function FieldDetailPage() {
                   key={review.id}
                   className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
                 >
-                  <div className="flex justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="font-bold text-slate-900 dark:text-white">{review.userFullName}</p>
                     <span className="flex items-center gap-1 text-sm font-bold text-amber-500">
-                      <Star size={14} fill="currentColor" />
-                      {review.rating}/5
+                      <span className="flex items-center gap-0.5" aria-hidden="true">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <Star
+                            key={star}
+                            size={14}
+                            className={star <= review.rating ? 'text-amber-400' : 'text-slate-300 dark:text-slate-700'}
+                            fill={star <= review.rating ? 'currentColor' : 'none'}
+                          />
+                        ))}
+                      </span>
+                      <span className="ml-1">{review.rating}/5</span>
                     </span>
                   </div>
-                  {review.comment && <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{review.comment}</p>}
+                  {review.comment ? (
+                    <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600 dark:text-slate-300">{review.comment}</p>
+                  ) : (
+                    <p className="mt-2 text-xs italic text-slate-400 dark:text-slate-500">Người chơi chỉ chấm điểm số sao.</p>
+                  )}
                   <p className="mt-3 text-xs text-slate-400">{formatDate(review.createdAt?.slice(0, 10))}</p>
                 </article>
               ))}

@@ -1,9 +1,10 @@
-import { ArrowLeft, CalendarClock, CheckCircle2, Clock, MapPin, QrCode, ReceiptText } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ArrowLeft, CalendarClock, CheckCircle2, Clock, MapPin, QrCode, ReceiptText, Star } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import DepositQrModal, { formatCountdown, getRemainingSeconds } from '../components/DepositQrModal.jsx'
+import DepositQrModal, { formatCountdown, useHoldCountdown } from '../components/DepositQrModal.jsx'
 import { EmptyState, ErrorMessage, Loading, Notice } from '../components/Feedback.jsx'
 import PageHeading from '../components/PageHeading.jsx'
+import ReviewForm from '../components/ReviewForm.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useBooking, useBookingAction } from '../hooks/useApi.js'
 import { getErrorMessage } from '../services/api/client.js'
@@ -18,27 +19,11 @@ export default function BookingDetailPage() {
   const [message, setMessage] = useState('')
   const [showQrModal, setShowQrModal] = useState(false)
   const item = booking.data
-  const [remaining, setRemaining] = useState(() => getRemainingSeconds(item?.holdExpiresAt))
+  const remaining = useHoldCountdown(item, {
+    active: !showQrModal,
+    onExpired: () => booking.refetch(),
+  })
   const backPath = user?.role === 'ADMIN' ? '/quan-tri' : user?.role === 'OWNER' ? '/chu-san' : '/dat-san-cua-toi'
-
-  useEffect(() => {
-    const initial = getRemainingSeconds(item?.holdExpiresAt)
-    setRemaining(initial)
-    if (!item || item.status !== 'PENDING' || item.depositConfirmed || !item.holdExpiresAt) return
-    if (initial <= 0) {
-      booking.refetch()
-      return
-    }
-    const timer = setInterval(() => {
-      const next = getRemainingSeconds(item.holdExpiresAt)
-      setRemaining(next)
-      if (next <= 0) {
-        clearInterval(timer)
-        booking.refetch()
-      }
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [item?.holdExpiresAt, item?.status, item?.depositConfirmed])
 
   if (booking.isLoading) return <div className="page-wrap"><Loading label="Đang tải chi tiết lượt đặt..." /></div>
   if (booking.isError) {
@@ -61,6 +46,7 @@ export default function BookingDetailPage() {
   const isBookingOwner = user?.id === item.userId
   const canCancel = isBookingOwner && ['PENDING', 'CONFIRMED'].includes(item.status)
   const canDeposit = isBookingOwner && item.status === 'PENDING' && !item.depositConfirmed && remaining > 0
+  const canReview = isBookingOwner && item.status === 'COMPLETED' && !item.reviewed
 
   return (
     <div className="page-wrap max-w-4xl">
@@ -186,6 +172,29 @@ export default function BookingDetailPage() {
                 {cancel.isPending ? 'Đang hủy...' : 'Hủy lượt đặt'}
               </button>
             )}
+          </div>
+        )}
+
+        {isBookingOwner && item.reviewed && (
+          <div className="mt-7 flex items-center gap-2 border-t border-slate-100 pt-5 text-sm font-bold text-amber-600 dark:border-slate-800 dark:text-amber-400">
+            <Star size={16} fill="currentColor" />
+            Bạn đã gửi đánh giá cho trận đấu này.
+          </div>
+        )}
+
+        {canReview && (
+          <div className="mt-7 border-t border-slate-100 pt-5 dark:border-slate-800">
+            <h2 className="text-lg font-black text-slate-900 dark:text-white">Đánh giá trận đấu</h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Trận bóng đã hoàn thành. Hãy chấm điểm số sao và chia sẻ cảm nhận của bạn (bình luận không bắt buộc).
+            </p>
+            <ReviewForm
+              booking={item}
+              onDone={() => {
+                setMessage('Cảm ơn bạn đã gửi đánh giá cho sân bóng!')
+                booking.refetch()
+              }}
+            />
           </div>
         )}
       </section>

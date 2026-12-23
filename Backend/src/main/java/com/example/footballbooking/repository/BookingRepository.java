@@ -30,6 +30,20 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     /** Tất cả booking (cho Admin), phân trang, mới nhất trước. */
     Page<Booking> findAllByOrderByCreatedAtDesc(Pageable pageable);
 
+    /** Tìm kiếm toàn bộ booking cho Admin theo mã đơn, tên sân hoặc người đặt. */
+    @Query("""
+            SELECT b FROM Booking b
+            JOIN b.field f
+            JOIN b.user u
+            WHERE (:keyword IS NULL OR :keyword = ''
+                   OR CAST(b.id AS string) LIKE CONCAT('%', :keyword, '%')
+                   OR LOWER(f.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')))
+            ORDER BY b.createdAt DESC
+            """)
+    Page<Booking> searchAdminBookings(@Param("keyword") String keyword, Pageable pageable);
+
     /**
      * Kiểm tra có tồn tại booking trùng khung giờ trên cùng sân, cùng ngày hay không.
      *
@@ -61,6 +75,21 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     /** Tổng doanh thu từ các booking ở những trạng thái tính tiền (dùng cho thống kê). */
     @Query("SELECT COALESCE(SUM(b.totalPrice), 0) FROM Booking b WHERE b.status IN :statuses")
     BigDecimal sumTotalPriceByStatuses(@Param("statuses") Collection<BookingStatus> statuses);
+
+    /** Lấy danh sách booking đang thực sự giữ chỗ (chưa quá hạn 5 phút cọc) cho nhiều sân trong 1 ngày. */
+    @Query("""
+            SELECT b FROM Booking b
+            WHERE b.field.id IN :fieldIds
+              AND b.bookingDate = :bookingDate
+              AND (b.status = com.example.footballbooking.enums.BookingStatus.CONFIRMED
+                   OR (b.status = com.example.footballbooking.enums.BookingStatus.PENDING
+                       AND (b.depositConfirmedAt IS NOT NULL
+                            OR b.holdExpiresAt IS NULL
+                            OR b.holdExpiresAt > :now)))
+            """)
+    List<Booking> findActiveBookingsForFieldsOnDate(@Param("fieldIds") Collection<Long> fieldIds,
+                                                    @Param("bookingDate") LocalDate bookingDate,
+                                                    @Param("now") LocalDateTime now);
 
     /** Lấy danh sách khung giờ đã có người giữ chỗ trên một sân trong một ngày. */
     @Query("""

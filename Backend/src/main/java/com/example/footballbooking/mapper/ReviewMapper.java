@@ -14,7 +14,9 @@ public final class ReviewMapper {
     public static ReviewResponse toResponse(Review review) {
         return new ReviewResponse(
                 review.getId(),
+                review.getBooking().getId(),
                 review.getField().getId(),
+                review.getField().getName(),
                 review.getUser().getId(),
                 review.getUser().getFullName(),
                 review.getRating(),

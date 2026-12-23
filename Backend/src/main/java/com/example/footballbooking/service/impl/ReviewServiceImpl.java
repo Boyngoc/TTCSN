@@ -5,6 +5,7 @@ import com.example.footballbooking.dto.review.CreateReviewRequest;
 import com.example.footballbooking.dto.review.ReviewResponse;
 import com.example.footballbooking.entity.Booking;
 import com.example.footballbooking.entity.Review;
+import com.example.footballbooking.entity.User;
 import com.example.footballbooking.enums.BookingStatus;
 import com.example.footballbooking.exception.BadRequestException;
 import com.example.footballbooking.exception.ConflictException;
@@ -14,6 +15,7 @@ import com.example.footballbooking.mapper.ReviewMapper;
 import com.example.footballbooking.repository.BookingRepository;
 import com.example.footballbooking.repository.FieldRepository;
 import com.example.footballbooking.repository.ReviewRepository;
+import com.example.footballbooking.repository.UserRepository;
 import com.example.footballbooking.service.ReviewService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,16 +28,23 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ReviewServiceImpl implements ReviewService {
 
+    private static final String OWNER_PENDING_APPROVAL_MESSAGE =
+            "Tài khoản chủ sân của bạn đang chờ Quản trị viên xét duyệt hồ sơ. "
+                    + "Vui lòng liên hệ Admin để gửi hồ sơ xét duyệt trước khi sử dụng chức năng quản lý sân.";
+
     private final ReviewRepository reviewRepository;
     private final BookingRepository bookingRepository;
     private final FieldRepository fieldRepository;
+    private final UserRepository userRepository;
 
     public ReviewServiceImpl(ReviewRepository reviewRepository,
                              BookingRepository bookingRepository,
-                             FieldRepository fieldRepository) {
+                             FieldRepository fieldRepository,
+                             UserRepository userRepository) {
         this.reviewRepository = reviewRepository;
         this.bookingRepository = bookingRepository;
         this.fieldRepository = fieldRepository;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -49,9 +58,9 @@ public class ReviewServiceImpl implements ReviewService {
             throw new ForbiddenException("Bạn chỉ được đánh giá lượt đặt của chính mình");
         }
 
-        // Chỉ lượt đặt hợp lệ (đã xác nhận hoặc đã hoàn thành) mới được đánh giá
-        if (booking.getStatus() != BookingStatus.CONFIRMED && booking.getStatus() != BookingStatus.COMPLETED) {
-            throw new BadRequestException("Chỉ có thể đánh giá lượt đặt đã được xác nhận hoặc đã hoàn thành");
+        // Chỉ lượt đặt đã hoàn thành trận bóng (COMPLETED) mới được đánh giá
+        if (booking.getStatus() != BookingStatus.COMPLETED) {
+            throw new BadRequestException("Chỉ có thể đánh giá sau khi lượt đặt đã hoàn thành trận bóng");
         }
 
         // Mỗi lượt đặt chỉ được đánh giá một lần
@@ -59,12 +68,16 @@ public class ReviewServiceImpl implements ReviewService {
             throw new ConflictException("Lượt đặt này đã được đánh giá");
         }
 
+        String normalizedComment = (request.comment() != null && !request.comment().isBlank())
+                ? request.comment().trim()
+                : null;
+
         Review review = new Review();
         review.setUser(booking.getUser());
         review.setField(booking.getField());
         review.setBooking(booking);
         review.setRating(request.rating());
-        review.setComment(request.comment());
+        review.setComment(normalizedComment);
 
         return ReviewMapper.toResponse(reviewRepository.save(review));
     }
@@ -82,6 +95,21 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<ReviewResponse> getOwnerReviews(Long ownerId, Long fieldId, Integer rating, Pageable pageable) {
+        User owner = userRepository.findById(ownerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản chủ sân"));
+        if (!owner.isOwnerApproved()) {
+            throw new ForbiddenException(OWNER_PENDING_APPROVAL_MESSAGE);
+        }
+        if (rating != null && (rating < 1 || rating > 5)) {
+            throw new BadRequestException("Số sao lọc phải từ 1 đến 5");
+        }
+        if (fieldId != null) {
+            var field = fieldRepository.findById(fieldId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sân bóng"));
+            if (!field.getOwner().getId().equals(ownerId)) {
+                throw new ForbiddenException("Bạn không có quyền xem đánh giá của sân không thuộc sở hữu của mình");
+            }
+        }
         Page<Review> page = reviewRepository.findByOwnerIdAndFilters(ownerId, fieldId, rating, pageable);
         return PageResponse.from(page, ReviewMapper::toResponse);
     }

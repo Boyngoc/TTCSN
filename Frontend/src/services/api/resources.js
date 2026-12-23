@@ -53,6 +53,7 @@ export const contactApi = {
 export const usersApi = {
   me: () => unwrap(apiClient.get('/users/me')),
   updateMe: (payload) => unwrap(apiClient.put('/users/me', payload)),
+  submitOwnerVerification: (payload) => unwrap(apiClient.post('/owner/verification-request', payload)),
 }
 
 export const reviewsApi = {
@@ -63,14 +64,15 @@ export const reviewsApi = {
 
 export const adminApi = {
   statistics: (params = {}) => unwrap(apiClient.get('/admin/statistics', { params: query(params) })),
-  users: (params = {}) => unwrap(apiClient.get('/admin/users', { params })),
-  owners: (params = {}) => unwrap(apiClient.get('/admin/owners', { params })),
-  fields: (params = {}) => unwrap(apiClient.get('/admin/fields', { params })),
-  bookings: (params = {}) => unwrap(apiClient.get('/admin/bookings', { params })),
-  contacts: (params = {}) => unwrap(apiClient.get('/admin/contacts', { params })),
+  users: (params = {}) => unwrap(apiClient.get('/admin/users', { params: query(params) })),
+  owners: (params = {}) => unwrap(apiClient.get('/admin/owners', { params: query(params) })),
+  fields: (params = {}) => unwrap(apiClient.get('/admin/fields', { params: query(params) })),
+  bookings: (params = {}) => unwrap(apiClient.get('/admin/bookings', { params: query(params) })),
+  contacts: (params = {}) => unwrap(apiClient.get('/admin/contacts', { params: query(params) })),
   getSmtpSettings: () => unwrap(apiClient.get('/admin/smtp-settings')),
   updateSmtpSettings: (payload) => unwrap(apiClient.put('/admin/smtp-settings', payload)),
   sendTestEmail: (toEmail) => apiClient.post('/admin/smtp-settings/test', { toEmail }).then((res) => res.data),
   updateUserStatus: (id, status) => unwrap(apiClient.put(`/admin/users/${id}/status`, { status })),
+  updateOwnerApproval: (id, approved) => unwrap(apiClient.put(`/admin/owners/${id}/approval`, { approved })),
   updateFieldStatus: (id, status) => unwrap(apiClient.put(`/admin/fields/${id}/status`, { status })),
 }

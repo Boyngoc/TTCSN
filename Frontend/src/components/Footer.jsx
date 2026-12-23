@@ -50,7 +50,7 @@ export default function Footer() {
               </span>
               <div>
                 <p className="text-sm font-bold text-slate-900 dark:text-white">Xác nhận nhanh chóng</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Giữ chỗ 5 phút & thanh toán đặt cọc VietQR</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Giữ chỗ 5 phút & thanh toán đặt cọc.</p>
               </div>
             </div>
 
@@ -83,11 +83,11 @@ export default function Footer() {
                 {settings.footerDescription}
               </p>
             )}
-
+            {/* 
             <div className="inline-flex items-center gap-2 rounded-full border border-pitch-200 bg-pitch-50 px-3 py-1.5 text-xs font-semibold text-pitch-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400">
               <span className="h-2 w-2 animate-pulse rounded-full bg-pitch-600 dark:bg-emerald-400" />
               Hệ thống trực tuyến thời gian thực
-            </div>
+            </div> */}
           </div>
 
           {/* Quick Links */}
@@ -145,7 +145,7 @@ export default function Footer() {
               </li>
               <li className="flex items-start gap-2 text-slate-600 dark:text-slate-400">
                 <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-pitch-600" />
-                <span><strong className="text-slate-800 dark:text-slate-200">Đặt cọc VietQR:</strong> Giữ chỗ 5 phút để chuyển khoản đặt cọc qua mã QR của chủ sân.</span>
+                <span><strong className="text-slate-800 dark:text-slate-200">Đặt cọc:</strong> Giữ chỗ 5 phút để chuyển khoản đặt cọc qua mã QR.</span>
               </li>
               <li>
                 <Link to="/chu-san" className="flex items-center gap-1.5 pt-1 font-semibold text-pitch-600 transition-colors hover:text-pitch-700 dark:text-pitch-400 dark:hover:text-pitch-300">

@@ -23,11 +23,21 @@ public final class FieldMapper {
 
     /** Dùng cho API danh sách: không kèm điểm đánh giá để tránh truy vấn thừa. */
     public static FieldResponse toResponse(Field field) {
-        return toResponse(field, null, null);
+        return toResponse(field, null, null, false);
+    }
+
+    /** Dùng cho API danh sách kèm trạng thái đã hết lịch trong ngày. */
+    public static FieldResponse toResponse(Field field, boolean fullyBooked) {
+        return toResponse(field, null, null, fullyBooked);
     }
 
     /** Dùng cho API chi tiết: kèm điểm trung bình và số lượng đánh giá. */
     public static FieldResponse toResponse(Field field, Double averageRating, Long reviewCount) {
+        return toResponse(field, averageRating, reviewCount, false);
+    }
+
+    /** Dùng cho API chi tiết: kèm điểm trung bình, số lượng đánh giá và trạng thái full lịch. */
+    public static FieldResponse toResponse(Field field, Double averageRating, Long reviewCount, boolean fullyBooked) {
         return new FieldResponse(
                 field.getId(),
                 field.getName(),
@@ -38,6 +48,7 @@ public final class FieldMapper {
                 field.getPhone(),
                 field.getMapLink(),
                 field.getStatus(),
+                fullyBooked,
                 toTypeResponse(field.getFieldType()),
                 new FieldResponse.OwnerSummary(field.getOwner().getId(), field.getOwner().getFullName()),
                 averageRating,

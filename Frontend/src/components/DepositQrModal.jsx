@@ -1,5 +1,5 @@
 import { AlertTriangle, Check, CheckCircle2, Clock, Copy, Landmark, QrCode, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useBookingAction, useConfirmDeposit } from '../hooks/useApi.js'
 import { getErrorMessage } from '../services/api/client.js'
 import { bookingsApi } from '../services/api/resources.js'
@@ -7,16 +7,102 @@ import { formatDate, formatPrice } from '../utils/format.js'
 import { ErrorMessage } from './Feedback.jsx'
 
 const HOLD_TOTAL_SECONDS = 5 * 60
+const bookingDeadlineMap = new WeakMap()
 
-export function getRemainingSeconds(holdExpiresAt) {
-  if (!holdExpiresAt) return 0
-  const expiresMs = new Date(holdExpiresAt).getTime()
-  if (Number.isNaN(expiresMs)) return 0
-  return Math.max(0, Math.floor((expiresMs - Date.now()) / 1000))
+function getHoldDeadlineMs(bookingOrExpiresAt) {
+  if (!bookingOrExpiresAt) return null
+  if (typeof bookingOrExpiresAt === 'object') {
+    if (bookingDeadlineMap.has(bookingOrExpiresAt)) {
+      return bookingDeadlineMap.get(bookingOrExpiresAt)
+    }
+    let deadline = null
+    if (typeof bookingOrExpiresAt.holdRemainingSeconds === 'number') {
+      deadline = Date.now() + Math.max(0, bookingOrExpiresAt.holdRemainingSeconds) * 1000
+    } else if (bookingOrExpiresAt.holdExpiresAt) {
+      const parsed = new Date(bookingOrExpiresAt.holdExpiresAt).getTime()
+      if (!Number.isNaN(parsed)) deadline = parsed
+    }
+    if (deadline !== null) {
+      bookingDeadlineMap.set(bookingOrExpiresAt, deadline)
+    }
+    return deadline
+  }
+  const parsed = new Date(bookingOrExpiresAt).getTime()
+  return Number.isNaN(parsed) ? null : parsed
+}
+
+export function getRemainingSeconds(bookingOrExpiresAt) {
+  const deadlineMs = getHoldDeadlineMs(bookingOrExpiresAt)
+  if (deadlineMs == null) return 0
+  return Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000))
+}
+
+export function useHoldCountdown(booking, { onExpired, active = true } = {}) {
+  const isCounting = Boolean(
+    active &&
+      booking &&
+      booking.status === 'PENDING' &&
+      !booking.depositConfirmed &&
+      (typeof booking.holdRemainingSeconds === 'number' || booking.holdExpiresAt)
+  )
+  const deadlineMs = isCounting ? getHoldDeadlineMs(booking) : null
+
+  const [remaining, setRemaining] = useState(() =>
+    deadlineMs != null ? Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000)) : 0
+  )
+
+  const onExpiredRef = useRef(onExpired)
+  useEffect(() => {
+    onExpiredRef.current = onExpired
+  }, [onExpired])
+
+  const expiredFiredRef = useRef(false)
+
+  useEffect(() => {
+    expiredFiredRef.current = false
+    if (!isCounting || deadlineMs == null) {
+      setRemaining(0)
+      return
+    }
+
+    const compute = () => Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000))
+
+    const sync = () => {
+      const next = compute()
+      setRemaining((prev) => (prev === next ? prev : next))
+      if (next <= 0 && !expiredFiredRef.current) {
+        expiredFiredRef.current = true
+        onExpiredRef.current?.()
+      }
+      return next
+    }
+
+    if (sync() <= 0) return
+
+    const timer = setInterval(() => {
+      if (sync() <= 0) {
+        clearInterval(timer)
+      }
+    }, 250)
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        if (sync() <= 0) clearInterval(timer)
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [isCounting, deadlineMs, booking?.id])
+
+  return remaining
 }
 
 export function formatCountdown(seconds) {
-  const safe = Math.max(0, seconds)
+  const safe = Math.max(0, Math.floor(seconds))
   const mins = String(Math.floor(safe / 60)).padStart(2, '0')
   const secs = String(safe % 60).padStart(2, '0')
   return `${mins}:${secs}`
@@ -64,43 +150,38 @@ function CopyRow({ label, value, highlight = false }) {
 export default function DepositQrModal({ booking, onClose, onConfirmed, onExpired, onCancelled }) {
   const confirmDeposit = useConfirmDeposit()
   const cancelBooking = useBookingAction(bookingsApi.cancel)
-  const [remaining, setRemaining] = useState(() => getRemainingSeconds(booking?.holdExpiresAt))
   const [confirmedState, setConfirmedState] = useState(Boolean(booking?.depositConfirmed))
   const [qrFailed, setQrFailed] = useState(false)
 
   useEffect(() => {
-    setRemaining(getRemainingSeconds(booking?.holdExpiresAt))
     setConfirmedState(Boolean(booking?.depositConfirmed))
     setQrFailed(false)
   }, [booking?.id, booking?.holdExpiresAt, booking?.depositConfirmed])
 
+  const remaining = useHoldCountdown(booking, {
+    active: !confirmedState,
+    onExpired,
+  })
+
+  const onCloseRef = useRef(onClose)
   useEffect(() => {
-    if (!booking || confirmedState || booking.status !== 'PENDING') return
-    const timer = setInterval(() => {
-      const next = getRemainingSeconds(booking.holdExpiresAt)
-      setRemaining(next)
-      if (next <= 0) {
-        clearInterval(timer)
-        onExpired?.()
-      }
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [booking, confirmedState, onExpired])
+    onCloseRef.current = onClose
+  }, [onClose])
 
   useEffect(() => {
     const handleEsc = (event) => {
-      if (event.key === 'Escape') onClose?.()
+      if (event.key === 'Escape') onCloseRef.current?.()
     }
     window.addEventListener('keydown', handleEsc)
     return () => window.removeEventListener('keydown', handleEsc)
-  }, [onClose])
+  }, [])
 
   if (!booking) return null
 
   const depositInfo = booking.depositInfo || {}
   const depositAmount = booking.depositAmount ?? depositInfo.depositAmount
   const isExpired = !confirmedState && remaining <= 0
-  const progress = Math.min(100, Math.round((remaining / HOLD_TOTAL_SECONDS) * 100))
+  const progress = Math.min(100, Math.max(0, (remaining / HOLD_TOTAL_SECONDS) * 100))
   const urgencyClass =
     remaining <= 60
       ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-800/80 dark:bg-red-950/50 dark:text-red-300'
@@ -193,14 +274,14 @@ export default function DepositQrModal({ booking, onClose, onConfirmed, onExpire
                   <Clock size={17} />
                   {isExpired ? 'Đã hết thời gian giữ chỗ 5 phút' : 'Thời gian giữ chỗ còn lại'}
                 </div>
-                <span className="font-mono text-2xl font-black tracking-tight">{formatCountdown(remaining)}</span>
+                <span className="font-mono text-2xl font-black tracking-tight tabular-nums">{formatCountdown(remaining)}</span>
               </div>
               <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
                 <div
-                  className={`h-full rounded-full transition-all duration-1000 ${
+                  className={`h-full rounded-full transition-[width] duration-300 ease-linear ${
                     remaining <= 60 ? 'bg-red-500' : remaining <= 120 ? 'bg-amber-500' : 'bg-pitch-600'
                   }`}
-                  style={{ width: `${progress}%` }}
+                  style={{ width: `${progress.toFixed(2)}%` }}
                 />
               </div>
               <p className="mt-2 text-xs leading-5 opacity-90">

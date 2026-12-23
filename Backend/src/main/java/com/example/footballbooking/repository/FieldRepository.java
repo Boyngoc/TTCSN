@@ -37,6 +37,21 @@ public interface FieldRepository extends JpaRepository<Field, Long>, JpaSpecific
     @Query("SELECT f FROM Field f WHERE f.id = :id")
     Optional<Field> findByIdForUpdate(@Param("id") Long id);
 
+    /** Tìm kiếm toàn bộ sân cho Admin theo tên sân, địa chỉ, loại sân hoặc chủ sân. */
+    @Query("""
+            SELECT f FROM Field f
+            LEFT JOIN f.fieldType ft
+            LEFT JOIN f.owner o
+            WHERE (:keyword IS NULL OR :keyword = ''
+                   OR LOWER(f.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(f.address) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(COALESCE(ft.name, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(COALESCE(o.fullName, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(COALESCE(o.email, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
+            ORDER BY f.id DESC
+            """)
+    Page<Field> searchAdminFields(@Param("keyword") String keyword, Pageable pageable);
+
     /** Lấy danh sách địa chỉ của các sân đang hoạt động để tổng hợp khu vực lọc. */
     @Query("SELECT f.address FROM Field f WHERE f.status = :status")
     List<String> findAddressesByStatus(@Param("status") ActiveStatus status);

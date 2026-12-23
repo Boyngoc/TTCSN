@@ -2,27 +2,35 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Activity,
+  AlertTriangle,
+  ArrowRight,
+  Ban,
   BarChart3,
   Building2,
   CalendarDays,
-  CircleDollarSign,
+  CheckCircle2,
+  Clock,
   Eye,
   EyeOff,
+  FileText,
   Globe,
   Mail,
+  Phone,
   RotateCcw,
   Search,
   Send,
   Settings,
-  Shapes,
   ShieldCheck,
+  Trophy,
   Users,
+  X,
+  XCircle,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import BrandLogo from '../components/BrandLogo.jsx'
 import PageHeading from '../components/PageHeading.jsx'
 import { EmptyState, ErrorMessage, Loading, Notice } from '../components/Feedback.jsx'
-import { queryKeys, useAdminData, useAdminMutation, useFieldTypes } from '../hooks/useApi.js'
+import { queryKeys, useAdminData, useAdminMutation } from '../hooks/useApi.js'
 import { adminApi, settingsApi } from '../services/api/resources.js'
 import { getErrorMessage } from '../services/api/client.js'
 import { formatDate, formatPrice, statusLabel } from '../utils/format.js'
@@ -32,12 +40,147 @@ const tabs = [
   ['users', 'Người chơi', Users],
   ['owners', 'Chủ sân', ShieldCheck],
   ['fields', 'Sân bóng', Building2],
-  ['fieldTypes', 'Loại sân', Shapes],
   ['bookings', 'Đơn đặt sân', CalendarDays],
   ['contacts', 'Liên hệ', Mail],
   ['siteSettings', 'Cài đặt website', Globe],
   ['settings', 'Cài đặt SMTP', Settings],
 ]
+
+const BOOKING_STATUS_META = [
+  {
+    key: 'PENDING',
+    label: 'Chờ xác nhận',
+    icon: Clock,
+    iconBox: 'bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300',
+    badge: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
+    bar: 'bg-amber-500',
+    ring: 'hover:border-amber-300 dark:hover:border-amber-700/80',
+  },
+  {
+    key: 'CONFIRMED',
+    label: 'Đã xác nhận',
+    icon: CheckCircle2,
+    iconBox: 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300',
+    badge: 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300',
+    bar: 'bg-sky-500',
+    ring: 'hover:border-sky-300 dark:hover:border-sky-700/80',
+  },
+  {
+    key: 'COMPLETED',
+    label: 'Đã hoàn thành',
+    icon: Trophy,
+    iconBox: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300',
+    badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+    bar: 'bg-emerald-500',
+    ring: 'hover:border-emerald-300 dark:hover:border-emerald-700/80',
+  },
+  {
+    key: 'CANCELLED',
+    label: 'Đã hủy',
+    icon: XCircle,
+    iconBox: 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300',
+    badge: 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
+    bar: 'bg-rose-500',
+    ring: 'hover:border-rose-300 dark:hover:border-rose-700/80',
+  },
+  {
+    key: 'REJECTED',
+    label: 'Đã từ chối',
+    icon: Ban,
+    iconBox: 'bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+    badge: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+    bar: 'bg-slate-400',
+    ring: 'hover:border-slate-300 dark:hover:border-slate-600',
+  },
+]
+
+function BookingStatusBreakdown({ bookingsByStatus = {}, totalBookings = 0, onViewAll }) {
+  const counts = BOOKING_STATUS_META.map((meta) => ({
+    ...meta,
+    count: Number(bookingsByStatus[meta.key] || 0),
+  }))
+  const sum = counts.reduce((acc, item) => acc + item.count, 0) || Number(totalBookings || 0)
+
+  return (
+    <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7 dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-pitch-50 text-pitch-600 dark:bg-pitch-950/70 dark:text-pitch-300">
+            <Activity size={20} />
+          </span>
+          <div>
+            <h2 className="text-lg font-black text-slate-950 dark:text-white">Đơn đặt theo trạng thái</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Phân bổ chi tiết trên tổng số <strong className="text-slate-800 dark:text-slate-200">{sum}</strong> lượt đặt sân
+            </p>
+          </div>
+        </div>
+        {onViewAll && (
+          <button type="button" onClick={onViewAll} className="btn-secondary self-start sm:self-auto cursor-pointer">
+            Xem danh sách đơn
+            <ArrowRight size={15} />
+          </button>
+        )}
+      </div>
+
+      {/* Thanh tỷ lệ trực quan tổng hợp */}
+      <div className="mt-5">
+        <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+          {sum > 0 &&
+            counts.map((item) => {
+              if (!item.count) return null
+              const pct = (item.count / sum) * 100
+              return (
+                <div
+                  key={item.key}
+                  title={`${item.label}: ${item.count} (${Math.round(pct)}%)`}
+                  className={`h-full transition-all duration-500 ${item.bar}`}
+                  style={{ width: `${pct}%` }}
+                />
+              )
+            })}
+        </div>
+      </div>
+
+      {/* 5 thẻ trạng thái cân đối */}
+      <div className="mt-5 grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+        {counts.map((item) => {
+          const Icon = item.icon
+          const pct = sum > 0 ? Math.round((item.count / sum) * 100) : 0
+          return (
+            <article
+              key={item.key}
+              className={`group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 transition-all hover:-translate-y-0.5 hover:bg-white hover:shadow-md dark:border-slate-800 dark:bg-slate-800/50 dark:hover:bg-slate-800 ${item.ring}`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className={`grid h-9 w-9 place-items-center rounded-xl ${item.iconBox}`}>
+                  <Icon size={17} />
+                </span>
+                <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums ${item.badge}`}>
+                  {pct}%
+                </span>
+              </div>
+
+              <div className="mt-4">
+                <p className="text-3xl font-black tracking-tight text-slate-950 tabular-nums dark:text-white">
+                  {item.count}
+                </p>
+                <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">{item.label}</p>
+              </div>
+
+              <div className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700/70">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${item.bar}`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </article>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
 
 function SummaryCard({ icon: Icon, label, value, detail }) {
   return (
@@ -62,20 +205,57 @@ export default function AdminPage() {
   const [tab, setTab] = useState('overview')
   const [listPage, setListPage] = useState(0)
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [dateFilter, setDateFilter] = useState({ fromDate: '', toDate: '' })
   const [appliedDate, setAppliedDate] = useState({ fromDate: '', toDate: '' })
+  const [inspectingOwner, setInspectingOwner] = useState(null)
   const [error, setError] = useState('')
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim())
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  const handleSearchChange = (value) => {
+    setSearch(value)
+    setListPage(0)
+  }
+
   const statistics = useAdminData([...queryKeys.statistics, appliedDate], () => adminApi.statistics(appliedDate), tab === 'overview')
-  const users = useAdminData([...queryKeys.adminUsers, listPage], () => adminApi.users({ page: listPage, size: 10 }), tab === 'users')
-  const owners = useAdminData([...queryKeys.adminOwners, listPage], () => adminApi.owners({ page: listPage, size: 10 }), tab === 'owners')
-  const fields = useAdminData([...queryKeys.adminFields, listPage], () => adminApi.fields({ page: listPage, size: 10 }), tab === 'fields')
-  const bookings = useAdminData([...queryKeys.adminBookings, listPage], () => adminApi.bookings({ page: listPage, size: 10 }), tab === 'bookings')
-  const contacts = useAdminData([...queryKeys.adminContacts, listPage], () => adminApi.contacts({ page: listPage, size: 10 }), tab === 'contacts')
-  const fieldTypes = useFieldTypes(tab === 'fieldTypes')
+  const users = useAdminData(
+    [...queryKeys.adminUsers, listPage, debouncedSearch],
+    () => adminApi.users({ keyword: debouncedSearch, page: listPage, size: 10 }),
+    tab === 'users'
+  )
+  const owners = useAdminData(
+    [...queryKeys.adminOwners, listPage, debouncedSearch],
+    () => adminApi.owners({ keyword: debouncedSearch, page: listPage, size: 10 }),
+    tab === 'owners'
+  )
+  const fields = useAdminData(
+    [...queryKeys.adminFields, listPage, debouncedSearch],
+    () => adminApi.fields({ keyword: debouncedSearch, page: listPage, size: 10 }),
+    tab === 'fields'
+  )
+  const bookings = useAdminData(
+    [...queryKeys.adminBookings, listPage, debouncedSearch],
+    () => adminApi.bookings({ keyword: debouncedSearch, page: listPage, size: 10 }),
+    tab === 'bookings'
+  )
+  const contacts = useAdminData(
+    [...queryKeys.adminContacts, listPage, debouncedSearch],
+    () => adminApi.contacts({ keyword: debouncedSearch, page: listPage, size: 10 }),
+    tab === 'contacts'
+  )
   const updateUser = useAdminMutation(
     ({ id, status }) => adminApi.updateUserStatus(id, status),
     [queryKeys.adminUsers, queryKeys.adminOwners, queryKeys.statistics]
+  )
+  const updateOwnerApproval = useAdminMutation(
+    ({ id, approved }) => adminApi.updateOwnerApproval(id, approved),
+    [queryKeys.adminOwners, queryKeys.statistics]
   )
   const updateField = useAdminMutation(
     ({ id, status }) => adminApi.updateFieldStatus(id, status),
@@ -86,20 +266,9 @@ export default function AdminPage() {
   const navigateTab = (value) => {
     setError('')
     setSearch('')
+    setDebouncedSearch('')
     setListPage(0)
     setTab(value)
-  }
-
-  const filterRows = (rows = [], kind) => {
-    const kw = search.trim().toLowerCase()
-    if (!kw) return rows
-    return rows.filter((row) => {
-      if (kind === 'user') return `${row.fullName} ${row.email} ${row.phone || ''}`.toLowerCase().includes(kw)
-      if (kind === 'field') return `${row.name} ${row.address} ${row.fieldType?.name || ''}`.toLowerCase().includes(kw)
-      if (kind === 'booking') return `#${row.id} ${row.fieldName} ${row.userFullName || ''}`.toLowerCase().includes(kw)
-      if (kind === 'contact') return `${row.fullName} ${row.phone} ${row.message || ''}`.toLowerCase().includes(kw)
-      return true
-    })
   }
 
   return (
@@ -115,11 +284,10 @@ export default function AdminPage() {
             key={key}
             type="button"
             onClick={() => navigateTab(key)}
-            className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition cursor-pointer ${
-              tab === key
-                ? 'bg-pitch-600 text-white shadow-sm'
-                : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-            }`}
+            className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition cursor-pointer ${tab === key
+              ? 'bg-pitch-600 text-white shadow-sm'
+              : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+              }`}
           >
             <Icon size={16} />
             {label}
@@ -199,30 +367,11 @@ export default function AdminPage() {
                 <SummaryCard icon={Building2} label="Sân bóng" value={data.totalFields} />
                 <SummaryCard icon={CalendarDays} label="Lượt đặt" value={data.totalBookings} />
               </div>
-              <section className="mt-6 grid gap-5 lg:grid-cols-[.7fr_1.3fr]">
-                <article className="pitch-panel pitch-lines rounded-3xl p-6 text-white shadow-lg shadow-pitch-900/10">
-                  <CircleDollarSign className="text-lime-300" size={24} />
-                  <p className="mt-5 text-sm font-semibold text-emerald-100/90">Doanh thu thống kê</p>
-                  <p className="mt-2 text-3xl font-black">{formatPrice(data.totalRevenue)}</p>
-                  <p className="mt-3 text-xs leading-5 text-emerald-100/75">
-                    Tính trên các đơn đặt sân đã xác nhận và đã hoàn thành.
-                  </p>
-                </article>
-                <article className="rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="flex items-center gap-2">
-                    <Activity size={19} className="text-pitch-600 dark:text-pitch-400" />
-                    <h2 className="font-black text-slate-900 dark:text-white">Đơn đặt theo trạng thái</h2>
-                  </div>
-                  <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    {Object.entries(data.bookingsByStatus || {}).map(([status, count]) => (
-                      <div key={status} className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/80">
-                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{statusLabel(status)}</p>
-                        <p className="mt-1 text-2xl font-black text-slate-900 dark:text-white">{count}</p>
-                      </div>
-                    ))}
-                  </div>
-                </article>
-              </section>
+              <BookingStatusBreakdown
+                bookingsByStatus={data.bookingsByStatus}
+                totalBookings={data.totalBookings}
+                onViewAll={() => navigateTab('bookings')}
+              />
             </>
           )}
         </>
@@ -241,13 +390,13 @@ export default function AdminPage() {
                 className="input-control pl-9"
                 placeholder="Tìm tên, email..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
               />
             </div>
           </div>
-          <Result query={users} empty="Chưa có người chơi">
+          <Result query={users} empty={debouncedSearch ? 'Không tìm thấy người chơi phù hợp' : 'Chưa có người chơi'}>
             <Rows
-              rows={filterRows(users.data?.content, 'user')}
+              rows={users.data?.content || []}
               kind="user"
               action={(person, nextStatus) => {
                 if (nextStatus !== person.status && window.confirm(`Đổi trạng thái ${person.email} sang ${statusLabel(nextStatus)}?`)) {
@@ -267,7 +416,12 @@ export default function AdminPage() {
       {tab === 'owners' && (
         <section className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="text-lg font-black text-slate-900 dark:text-white">Tài khoản chủ sân</h2>
+            <div>
+              <h2 className="text-lg font-black text-slate-900 dark:text-white">Tài khoản chủ sân</h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Các hồ sơ chủ sân đăng ký mới đang chờ xét duyệt được hiển thị ưu tiên ở đầu danh sách.
+              </p>
+            </div>
             <div className="relative w-full sm:w-64">
               <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
@@ -277,14 +431,14 @@ export default function AdminPage() {
                 className="input-control pl-9"
                 placeholder="Tìm tên, email..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
               />
             </div>
           </div>
-          <Result query={owners} empty="Chưa có chủ sân">
+          <Result query={owners} empty={debouncedSearch ? 'Không tìm thấy chủ sân phù hợp' : 'Chưa có chủ sân'}>
             <Rows
-              rows={filterRows(owners.data?.content, 'user')}
-              kind="user"
+              rows={owners.data?.content || []}
+              kind="owner"
               action={(person, nextStatus) => {
                 if (nextStatus !== person.status && window.confirm(`Đổi trạng thái ${person.email} sang ${statusLabel(nextStatus)}?`)) {
                   setError('')
@@ -293,6 +447,10 @@ export default function AdminPage() {
                     { onError: (reason) => setError(getErrorMessage(reason)) }
                   )
                 }
+              }}
+              onInspect={(person) => {
+                setError('')
+                setInspectingOwner(person)
               }}
             />
           </Result>
@@ -313,13 +471,13 @@ export default function AdminPage() {
                 className="input-control pl-9"
                 placeholder="Tìm tên sân, địa chỉ..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
               />
             </div>
           </div>
-          <Result query={fields} empty="Chưa có sân bóng">
+          <Result query={fields} empty={debouncedSearch ? 'Không tìm thấy sân bóng phù hợp' : 'Chưa có sân bóng'}>
             <Rows
-              rows={filterRows(fields.data?.content, 'field')}
+              rows={fields.data?.content || []}
               kind="field"
               action={(field) => {
                 const next = field.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
@@ -337,83 +495,6 @@ export default function AdminPage() {
         </section>
       )}
 
-      {tab === 'fieldTypes' && (
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="mb-2 text-lg font-black text-slate-900 dark:text-white">Danh mục loại sân</h2>
-          <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
-            Các quy mô sân bóng đá đang được hỗ trợ trên hệ thống.
-          </p>
-          {fieldTypes.isLoading ? (
-            <Loading />
-          ) : fieldTypes.isError ? (
-            <ErrorMessage message={getErrorMessage(fieldTypes.error, 'Không tải được danh mục loại sân.')} onRetry={fieldTypes.refetch} />
-          ) : fieldTypes.data?.length ? (
-            <>
-              {/* Dạng thẻ gọn gàng cho Mobile */}
-              <div className="space-y-3 sm:hidden">
-                {fieldTypes.data.map((type) => (
-                  <article
-                    key={type.id}
-                    className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/50"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-500 dark:text-slate-400">#{type.id}</span>
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-bold ${
-                          type.status === 'ACTIVE'
-                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                        }`}
-                      >
-                        {statusLabel(type.status)}
-                      </span>
-                    </div>
-                    <p className="mt-2 font-extrabold text-slate-900 dark:text-white">{type.name}</p>
-                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{type.description || '—'}</p>
-                  </article>
-                ))}
-              </div>
-
-              {/* Dạng bảng căn cột chuẩn cho Desktop/Tablet */}
-              <div className="hidden overflow-x-auto rounded-2xl border border-slate-100 dark:border-slate-800 sm:block">
-                <table className="w-full border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                      <th className="w-20 px-4 py-3">Mã</th>
-                      <th className="w-56 px-4 py-3">Tên loại sân</th>
-                      <th className="px-4 py-3">Mô tả</th>
-                      <th className="w-40 px-4 py-3 text-right">Trạng thái</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {fieldTypes.data.map((type) => (
-                      <tr key={type.id}>
-                        <td className="px-4 py-4 font-medium text-slate-500 dark:text-slate-400">#{type.id}</td>
-                        <td className="px-4 py-4 font-bold text-slate-900 dark:text-white">{type.name}</td>
-                        <td className="px-4 py-4 text-slate-600 dark:text-slate-300">{type.description || '—'}</td>
-                        <td className="px-4 py-4 text-right">
-                          <span
-                            className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${
-                              type.status === 'ACTIVE'
-                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                            }`}
-                          >
-                            {statusLabel(type.status)}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          ) : (
-            <EmptyState title="Chưa có loại sân" />
-          )}
-        </section>
-      )}
-
       {tab === 'bookings' && (
         <section className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -427,12 +508,12 @@ export default function AdminPage() {
                 className="input-control pl-9"
                 placeholder="Tìm mã đơn, sân, khách..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
               />
             </div>
           </div>
-          <Result query={bookings} empty="Chưa có lượt đặt">
-            <Rows rows={filterRows(bookings.data?.content, 'booking')} kind="booking" />
+          <Result query={bookings} empty={debouncedSearch ? 'Không tìm thấy lượt đặt phù hợp' : 'Chưa có lượt đặt'}>
+            <Rows rows={bookings.data?.content || []} kind="booking" />
           </Result>
           <AdminPagination data={bookings.data} page={listPage} setPage={setListPage} />
         </section>
@@ -451,12 +532,12 @@ export default function AdminPage() {
                 className="input-control pl-9"
                 placeholder="Tìm tên, số điện thoại..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
               />
             </div>
           </div>
-          <Result query={contacts} empty="Chưa có yêu cầu liên hệ nào">
-            <Rows rows={filterRows(contacts.data?.content, 'contact')} kind="contact" />
+          <Result query={contacts} empty={debouncedSearch ? 'Không tìm thấy liên hệ phù hợp' : 'Chưa có yêu cầu liên hệ nào'}>
+            <Rows rows={contacts.data?.content || []} kind="contact" />
           </Result>
           <AdminPagination data={contacts.data} page={listPage} setPage={setListPage} />
         </section>
@@ -465,6 +546,38 @@ export default function AdminPage() {
       {tab === 'siteSettings' && <SiteSettingsTab />}
 
       {tab === 'settings' && <SmtpSettingsTab />}
+
+      {inspectingOwner && (
+        <OwnerProfileModal
+          owner={inspectingOwner}
+          pending={updateOwnerApproval.isPending}
+          onClose={() => setInspectingOwner(null)}
+          onApprove={(approved) => {
+            if (approved && !inspectingOwner.ownerVerificationNote) {
+              if (
+                !window.confirm(
+                  'Chủ sân này chưa gửi nội dung hồ sơ trên hệ thống. Bạn vẫn muốn duyệt thủ công (ví dụ đã xác minh qua Zalo/Email)?'
+                )
+              ) {
+                return
+              }
+            } else {
+              const label = approved ? 'DUYỆT hồ sơ' : 'THU HỒI DUYỆT hồ sơ'
+              if (!window.confirm(`Bạn có chắc muốn ${label} chủ sân ${inspectingOwner.fullName} (${inspectingOwner.email})?`)) {
+                return
+              }
+            }
+            setError('')
+            updateOwnerApproval.mutate(
+              { id: inspectingOwner.id, approved },
+              {
+                onSuccess: (updated) => setInspectingOwner(updated),
+                onError: (reason) => setError(getErrorMessage(reason)),
+              }
+            )
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -843,7 +956,7 @@ function SiteSettingsTab() {
                 className="input-control"
                 value={form.copyrightText}
                 onChange={(e) => update('copyrightText', e.target.value)}
-                placeholder="Tất cả quyền được bảo lưu."
+                placeholder="All Rights Reserved."
               />
             </label>
           </div>
@@ -971,11 +1084,10 @@ function SmtpSettingsTab() {
               </p>
             </div>
             <span
-              className={`rounded-full px-3 py-1 text-xs font-bold ${
-                form.enabled
-                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                  : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-              }`}
+              className={`rounded-full px-3 py-1 text-xs font-bold ${form.enabled
+                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                }`}
             >
               {form.enabled ? 'Đang bật gửi mail' : 'Đang tắt'}
             </span>
@@ -1174,21 +1286,201 @@ function AdminPagination({ data, page, setPage }) {
   )
 }
 
-function Rows({ rows = [], kind, action }) {
+function OwnerProfileModal({ owner, pending, onClose, onApprove }) {
+  useEffect(() => {
+    const handleEsc = (event) => {
+      if (event.key === 'Escape') onClose?.()
+    }
+    window.addEventListener('keydown', handleEsc)
+    return () => window.removeEventListener('keydown', handleEsc)
+  }, [onClose])
+
+  const formatDateTime = (value) =>
+    value
+      ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+      : '—'
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-3 backdrop-blur-xs sm:p-5"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="owner-profile-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.()
+      }}
+    >
+      <div className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900 sm:p-7">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4 dark:border-slate-800">
+          <div>
+            <p className="eyebrow flex items-center gap-1.5">
+              <FileText size={14} /> Hồ sơ xét duyệt chủ sân
+            </p>
+            <h2 id="owner-profile-modal-title" className="mt-1 text-xl font-black text-slate-950 dark:text-white sm:text-2xl">
+              {owner.fullName}
+            </h2>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${owner.ownerApproved
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : owner.ownerVerificationNote
+                      ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                  }`}
+              >
+                {owner.ownerApproved
+                  ? 'Đã duyệt hồ sơ'
+                  : owner.ownerVerificationNote
+                    ? 'Đã gửi hồ sơ · Chờ duyệt'
+                    : 'Chưa gửi hồ sơ'}
+              </span>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                {statusLabel(owner.status)}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng cửa sổ xem hồ sơ"
+            className="rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <dl className="mt-5 grid gap-4 rounded-2xl border border-slate-200/80 bg-slate-50 p-4 text-sm sm:grid-cols-2 dark:border-slate-800 dark:bg-slate-800/50">
+          <div>
+            <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400">Mã tài khoản</dt>
+            <dd className="mt-1 font-bold text-slate-900 dark:text-white">#{owner.id}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400">Ngày đăng ký</dt>
+            <dd className="mt-1 font-bold text-slate-900 dark:text-white">{formatDateTime(owner.createdAt)}</dd>
+          </div>
+          <div>
+            <dt className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <Mail size={13} /> Email (Gmail)
+            </dt>
+            <dd className="mt-1 break-all font-bold text-slate-900 dark:text-white">{owner.email}</dd>
+          </div>
+          <div>
+            <dt className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <Phone size={13} /> Số điện thoại
+            </dt>
+            <dd className="mt-1 font-bold text-slate-900 dark:text-white">
+              {owner.phone ? (
+                <a href={`tel:${owner.phone}`} className="text-pitch-600 hover:underline dark:text-pitch-400">
+                  {owner.phone}
+                </a>
+              ) : (
+                'Chưa cập nhật'
+              )}
+            </dd>
+          </div>
+        </dl>
+
+        <div className="mt-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-black text-slate-900 dark:text-white">
+              Nội dung hồ sơ chủ sân gửi xét duyệt
+            </h3>
+            {owner.ownerVerificationSubmittedAt && (
+              <span className="text-xs text-slate-400">
+                Gửi lúc: {formatDateTime(owner.ownerVerificationSubmittedAt)}
+              </span>
+            )}
+          </div>
+
+          {owner.ownerVerificationNote ? (
+            <div className="mt-2.5 rounded-2xl border border-pitch-200 bg-pitch-50/50 p-4 text-sm leading-6 whitespace-pre-line text-slate-800 dark:border-pitch-900/60 dark:bg-pitch-950/30 dark:text-slate-200">
+              {owner.ownerVerificationNote}
+            </div>
+          ) : (
+            <div className="mt-2.5 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-xs leading-5 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+              <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>
+                Chủ sân này <strong>chưa gửi thông tin hồ sơ xét duyệt</strong> qua hệ thống. Vui lòng chờ chủ sân gửi hồ sơ (hoặc chỉ duyệt sau khi đã xác minh trực tiếp qua Hotline/Email/Zalo).
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 pt-4 dark:border-slate-800">
+          <button type="button" onClick={onClose} className="btn-secondary cursor-pointer">
+            Đóng
+          </button>
+          {owner.ownerApproved ? (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => onApprove(false)}
+              className="btn-danger cursor-pointer"
+            >
+              {pending ? 'Đang xử lý...' : 'Thu hồi duyệt hồ sơ'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => onApprove(true)}
+              className="btn-primary cursor-pointer"
+            >
+              <CheckCircle2 size={16} />
+              {pending ? 'Đang duyệt...' : 'Duyệt hồ sơ chủ sân'}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Rows({ rows = [], kind, action, onInspect }) {
   if (!rows.length) return <EmptyState title="Không có kết quả phù hợp" />
   return (
     <div className="divide-y divide-slate-100 dark:divide-slate-800">
       {rows.map((row) => (
         <article key={row.id} className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center">
-          {kind === 'user' && (
+          {(kind === 'user' || kind === 'owner') && (
             <>
               <div className="min-w-0">
-                <p className="font-bold text-slate-900 dark:text-white">{row.fullName}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-bold text-slate-900 dark:text-white">{row.fullName}</p>
+                  {kind === 'owner' && (
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${row.ownerApproved
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : row.ownerVerificationNote
+                          ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                          : row.ownerVerificationNote
+                            ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                        }`}
+                    >
+                      {row.ownerApproved
+                        ? 'Đã duyệt hồ sơ'
+                        : row.ownerVerificationNote
+                          ? 'Đã gửi hồ sơ · Chờ duyệt'
+                          : 'Chưa gửi hồ sơ'}
+                    </span>
+                  )}
+                </div>
                 <p className="mt-1 break-all text-sm text-slate-500 dark:text-slate-400">
                   {row.email} · {row.phone || 'Chưa có số điện thoại'}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                {kind === 'owner' && onInspect && (
+                  <button
+                    type="button"
+                    onClick={() => onInspect(row)}
+                    className={`${row.ownerApproved ? 'btn-secondary' : 'btn-primary'} py-1.5 text-xs cursor-pointer`}
+                  >
+                    <FileText size={14} />
+                    {row.ownerApproved ? 'Xem hồ sơ' : 'Xem & xét duyệt'}
+                  </button>
+                )}
                 <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                   {statusLabel(row.status)}
                 </span>

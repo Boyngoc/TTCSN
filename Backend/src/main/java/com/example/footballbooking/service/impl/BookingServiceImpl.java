@@ -256,9 +256,18 @@ public class BookingServiceImpl implements BookingService {
         return toResponse(booking);
     }
 
+    private static final String OWNER_PENDING_APPROVAL_MESSAGE =
+            "Tài khoản chủ sân của bạn đang chờ Quản trị viên xét duyệt hồ sơ. "
+                    + "Vui lòng liên hệ Admin để gửi hồ sơ xét duyệt trước khi sử dụng chức năng quản lý sân.";
+
     @Override
     @Transactional
     public PageResponse<BookingResponse> getOwnerBookings(Long ownerId, Pageable pageable) {
+        User owner = userRepository.findById(ownerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản chủ sân"));
+        if (!owner.isOwnerApproved()) {
+            throw new ForbiddenException(OWNER_PENDING_APPROVAL_MESSAGE);
+        }
         expireOverdueBookingsInternal();
         Page<Booking> page = bookingRepository.findByFieldOwnerIdOrderByCreatedAtDesc(ownerId, pageable);
         return toPageResponse(page);
@@ -380,6 +389,9 @@ public class BookingServiceImpl implements BookingService {
     private void verifyFieldOwner(Booking booking, Long ownerId) {
         if (!booking.getField().getOwner().getId().equals(ownerId)) {
             throw new ForbiddenException("Bạn không phải chủ sân của lượt đặt này");
+        }
+        if (!booking.getField().getOwner().isOwnerApproved()) {
+            throw new ForbiddenException(OWNER_PENDING_APPROVAL_MESSAGE);
         }
     }
 

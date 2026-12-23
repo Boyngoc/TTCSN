@@ -7,6 +7,7 @@ import com.example.footballbooking.dto.field.FieldFilterOptionsResponse.PriceRan
 import com.example.footballbooking.dto.field.FieldResponse;
 import com.example.footballbooking.dto.field.FieldTypeResponse;
 import com.example.footballbooking.dto.field.UpdateFieldRequest;
+import com.example.footballbooking.entity.Booking;
 import com.example.footballbooking.entity.Field;
 import com.example.footballbooking.entity.FieldType;
 import com.example.footballbooking.entity.User;
@@ -31,12 +32,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.text.Collator;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Hiện thực nghiệp vụ quản lý sân.
@@ -62,13 +67,42 @@ public class FieldServiceImpl implements FieldService {
         this.bookingRepository = bookingRepository;
     }
 
+    private record TimeSlot(LocalTime start, LocalTime end) {}
+
+    private static final List<TimeSlot> FIXED_SLOTS = List.of(
+            new TimeSlot(LocalTime.of(6, 0), LocalTime.of(7, 30)),
+            new TimeSlot(LocalTime.of(7, 30), LocalTime.of(9, 0)),
+            new TimeSlot(LocalTime.of(9, 0), LocalTime.of(10, 30)),
+            new TimeSlot(LocalTime.of(14, 0), LocalTime.of(15, 30)),
+            new TimeSlot(LocalTime.of(15, 30), LocalTime.of(17, 0)),
+            new TimeSlot(LocalTime.of(17, 0), LocalTime.of(18, 30)),
+            new TimeSlot(LocalTime.of(18, 30), LocalTime.of(20, 0)),
+            new TimeSlot(LocalTime.of(20, 0), LocalTime.of(21, 30)),
+            new TimeSlot(LocalTime.of(21, 30), LocalTime.of(23, 0))
+    );
+
     @Override
     @Transactional(readOnly = true)
     public PageResponse<FieldResponse> search(String keyword, String address, Long fieldTypeId,
-                                              BigDecimal minPrice, BigDecimal maxPrice, Pageable pageable) {
+                                              BigDecimal minPrice, BigDecimal maxPrice,
+                                              LocalDate date, Pageable pageable) {
         Specification<Field> spec = FieldSpecifications.search(keyword, address, fieldTypeId, minPrice, maxPrice);
         Page<Field> page = fieldRepository.findAll(spec, pageable);
-        return PageResponse.from(page, FieldMapper::toResponse);
+        List<Long> fieldIds = page.getContent().stream().map(Field::getId).toList();
+        if (fieldIds.isEmpty()) {
+            return PageResponse.from(page, FieldMapper::toResponse);
+        }
+        LocalDate targetDate = (date != null) ? date : LocalDate.now();
+        LocalDateTime now = LocalDateTime.now();
+        Map<Long, List<Booking>> bookingsByField = bookingRepository
+                .findActiveBookingsForFieldsOnDate(fieldIds, targetDate, now)
+                .stream()
+                .collect(Collectors.groupingBy(b -> b.getField().getId()));
+        LocalTime nowTime = now.toLocalTime();
+        return PageResponse.from(page, field -> FieldMapper.toResponse(
+                field,
+                isFullyBooked(bookingsByField.get(field.getId()), targetDate, nowTime)
+        ));
     }
 
     @Override
@@ -77,14 +111,39 @@ public class FieldServiceImpl implements FieldService {
         Field field = findFieldOrThrow(fieldId);
         Double averageRating = reviewRepository.findAverageRatingByFieldId(fieldId);
         long reviewCount = reviewRepository.countByFieldId(fieldId);
-        return FieldMapper.toResponse(field, averageRating, reviewCount);
+        LocalDate today = LocalDate.now();
+        LocalDateTime now = LocalDateTime.now();
+        List<Booking> activeToday = bookingRepository.findActiveBookingsForFieldsOnDate(
+                List.of(fieldId), today, now);
+        boolean fullyBooked = isFullyBooked(activeToday, today, now.toLocalTime());
+        return FieldMapper.toResponse(field, averageRating, reviewCount, fullyBooked);
     }
+
+    private boolean isFullyBooked(List<Booking> activeBookings, LocalDate targetDate, LocalTime nowTime) {
+        if (activeBookings == null || activeBookings.isEmpty()) {
+            return false;
+        }
+        boolean isToday = targetDate.isEqual(LocalDate.now());
+        return FIXED_SLOTS.stream().allMatch(slot -> {
+            boolean booked = activeBookings.stream().anyMatch(
+                    b -> b.getStartTime().isBefore(slot.end()) && b.getEndTime().isAfter(slot.start()));
+            boolean past = isToday && !slot.start().isAfter(nowTime);
+            return booked || past;
+        });
+    }
+
+    private static final String OWNER_PENDING_APPROVAL_MESSAGE =
+            "Tài khoản chủ sân của bạn đang chờ Quản trị viên xét duyệt hồ sơ. "
+                    + "Vui lòng liên hệ Admin để gửi hồ sơ xét duyệt trước khi sử dụng chức năng quản lý sân.";
 
     @Override
     @Transactional
     public FieldResponse create(Long ownerId, CreateFieldRequest request) {
         User owner = userRepository.findById(ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chủ sân"));
+        if (!owner.isOwnerApproved()) {
+            throw new ForbiddenException(OWNER_PENDING_APPROVAL_MESSAGE);
+        }
         FieldType fieldType = findFieldTypeOrThrow(request.fieldTypeId());
 
         Field field = new Field();
@@ -137,6 +196,11 @@ public class FieldServiceImpl implements FieldService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<FieldResponse> getByOwner(Long ownerId, Pageable pageable) {
+        User owner = userRepository.findById(ownerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chủ sân"));
+        if (!owner.isOwnerApproved()) {
+            throw new ForbiddenException(OWNER_PENDING_APPROVAL_MESSAGE);
+        }
         Page<Field> page = fieldRepository.findByOwnerId(ownerId, pageable);
         return PageResponse.from(page, FieldMapper::toResponse);
     }
@@ -221,6 +285,9 @@ public class FieldServiceImpl implements FieldService {
     private void verifyOwnership(Field field, Long ownerId) {
         if (!field.getOwner().getId().equals(ownerId)) {
             throw new ForbiddenException("Bạn không phải chủ sở hữu của sân này");
+        }
+        if (!field.getOwner().isOwnerApproved()) {
+            throw new ForbiddenException(OWNER_PENDING_APPROVAL_MESSAGE);
         }
     }
 }

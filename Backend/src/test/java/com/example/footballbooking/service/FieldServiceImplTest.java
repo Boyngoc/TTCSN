@@ -112,4 +112,23 @@ class FieldServiceImplTest {
                 .isInstanceOf(ConflictException.class);
         verify(fieldRepository, never()).delete(any(Field.class));
     }
+
+    @Test
+    @DisplayName("Chủ sân chưa được Admin duyệt không được tạo sân mới → 403 FORBIDDEN")
+    void create_unapprovedOwner_throwsForbidden() {
+        User unapprovedOwner = new User();
+        unapprovedOwner.setId(9L);
+        unapprovedOwner.setRole(com.example.footballbooking.enums.Role.OWNER);
+        unapprovedOwner.setOwnerApproved(false);
+        when(userRepository.findById(9L)).thenReturn(Optional.of(unapprovedOwner));
+
+        var req = new com.example.footballbooking.dto.field.CreateFieldRequest(
+                1L, "Sân Mới", "Hà Nội", "Mô tả",
+                new BigDecimal("300000"), null, "0901234567", null);
+
+        assertThatThrownBy(() -> fieldService.create(9L, req))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("xét duyệt");
+        verify(fieldRepository, never()).save(any());
+    }
 }

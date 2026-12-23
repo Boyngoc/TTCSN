@@ -14,7 +14,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Hiện thực nghiệp vụ cài đặt website lưu trong bảng {@code system_settings} (khóa {@code site_settings}).
+ * Hiện thực nghiệp vụ cài đặt website lưu trong bảng {@code system_settings}
+ * (khóa {@code site_settings}).
  */
 @Service
 public class SystemSettingServiceImpl implements SystemSettingService {
@@ -39,8 +40,8 @@ public class SystemSettingServiceImpl implements SystemSettingService {
                 if (setting.getSettingValue() != null && !setting.getSettingValue().isBlank()) {
                     Map<String, Object> saved = objectMapper.readValue(
                             setting.getSettingValue(),
-                            new TypeReference<Map<String, Object>>() {}
-                    );
+                            new TypeReference<Map<String, Object>>() {
+                            });
                     merged.putAll(saved);
                 }
             } catch (Exception e) {
@@ -96,7 +97,8 @@ public class SystemSettingServiceImpl implements SystemSettingService {
         defaults.put("siteName", "Sân Nhà");
         defaults.put("siteBadge", "Football booking");
         defaults.put("siteTitle", "Sân Nhà — Đặt sân bóng dễ dàng");
-        defaults.put("siteDescription", "Nền tảng đặt sân bóng đá công nghệ hàng đầu, kết nối cầu thủ đam mê với các cụm sân chất lượng cao tại Hà Nội và toàn quốc.");
+        defaults.put("siteDescription",
+                "Nền tảng đặt sân bóng đá công nghệ hàng đầu, kết nối cầu thủ đam mê với các cụm sân chất lượng cao tại Hà Nội và toàn quốc.");
         defaults.put("logoType", "icon");
         defaults.put("logoUrl", "");
         defaults.put("heroBadge", "NỀN TẢNG ĐẶT SÂN BÓNG ĐÁ TRỰC TUYẾN 2026");
@@ -107,9 +109,11 @@ public class SystemSettingServiceImpl implements SystemSettingService {
         defaults.put("workingHours", "06:00 - 23:00 (Tất cả các ngày)");
         defaults.put("zaloUrl", "https://zalo.me/0901234567");
         defaults.put("facebookUrl", "https://facebook.com/sannha");
-        defaults.put("footerDescription", "Nền tảng đặt sân bóng đá công nghệ hàng đầu, kết nối cầu thủ đam mê với các cụm sân chất lượng cao tại Hà Nội và toàn quốc.");
-        defaults.put("copyrightText", "Tất cả quyền được bảo lưu.");
-        defaults.put("announcementText", "Chào mừng bạn đến với Sân Nhà! Đặt sân nhanh chóng, giữ chỗ 5 phút & thanh toán cọc VietQR.");
+        defaults.put("footerDescription",
+                "Nền tảng đặt sân bóng đá công nghệ hàng đầu, kết nối cầu thủ đam mê với các cụm sân chất lượng cao tại Hà Nội và toàn quốc.");
+        defaults.put("copyrightText", "All Rights Reserved.");
+        defaults.put("announcementText",
+                "Chào mừng bạn đến với Sân Nhà! Đặt sân nhanh chóng, giữ chỗ 5 phút & thanh toán cọc VietQR.");
         defaults.put("announcementEnabled", false);
         return defaults;
     }

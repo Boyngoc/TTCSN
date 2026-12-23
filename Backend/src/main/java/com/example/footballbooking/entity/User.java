@@ -49,6 +49,22 @@ public class User {
     @Column(nullable = false)
     private UserStatus status;
 
+    /**
+     * Trạng thái xét duyệt hồ sơ chủ sân bởi Admin.
+     * - Với chủ sân đăng ký mới: {@code false} (chờ Admin xét duyệt, bị khóa toàn bộ chức năng quản lý sân).
+     * - Với tài khoản đã duyệt hoặc dữ liệu chủ sân có sẵn ({@code null}/{@code true}): được phép sử dụng.
+     */
+    @Column(name = "owner_approved")
+    private Boolean ownerApproved;
+
+    /** Nội dung hồ sơ xét duyệt do chủ sân gửi cho Quản trị viên. */
+    @Column(name = "owner_verification_note", length = 1000)
+    private String ownerVerificationNote;
+
+    /** Thời điểm chủ sân gửi hồ sơ xét duyệt gần nhất. */
+    @Column(name = "owner_verification_submitted_at")
+    private LocalDateTime ownerVerificationSubmittedAt;
+
     // Cấu hình tài khoản ngân hàng nhận đặt cọc VietQR (dùng cho tài khoản chủ sân OWNER)
     @Column(name = "bank_code", length = 30)
     private String bankCode;
@@ -175,6 +191,35 @@ public class User {
 
     public void setDepositPercent(Integer depositPercent) {
         this.depositPercent = depositPercent;
+    }
+
+    public Boolean getOwnerApproved() {
+        return ownerApproved;
+    }
+
+    public void setOwnerApproved(Boolean ownerApproved) {
+        this.ownerApproved = ownerApproved;
+    }
+
+    public String getOwnerVerificationNote() {
+        return ownerVerificationNote;
+    }
+
+    public void setOwnerVerificationNote(String ownerVerificationNote) {
+        this.ownerVerificationNote = ownerVerificationNote;
+    }
+
+    public LocalDateTime getOwnerVerificationSubmittedAt() {
+        return ownerVerificationSubmittedAt;
+    }
+
+    public void setOwnerVerificationSubmittedAt(LocalDateTime ownerVerificationSubmittedAt) {
+        this.ownerVerificationSubmittedAt = ownerVerificationSubmittedAt;
+    }
+
+    /** Tài khoản không phải chủ sân hoặc chủ sân đã được Admin duyệt (null coi như đã duyệt cho dữ liệu cũ). */
+    public boolean isOwnerApproved() {
+        return role != Role.OWNER || !Boolean.FALSE.equals(ownerApproved);
     }
 
     public boolean hasBankSettingsConfigured() {

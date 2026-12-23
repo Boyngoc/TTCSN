@@ -40,6 +40,9 @@ public record BookingResponse(
         /** Thời điểm hết hạn giữ chỗ 5 phút (nếu chưa xác nhận cọc sẽ tự hủy sau mốc này). */
         LocalDateTime holdExpiresAt,
 
+        /** Số giây giữ chỗ còn lại tính theo đồng hồ server (tránh lệch múi giờ / đồng hồ client). */
+        Long holdRemainingSeconds,
+
         /** Người chơi đã bấm xác nhận đã chuyển khoản đặt cọc hay chưa. */
         boolean depositConfirmed,
 

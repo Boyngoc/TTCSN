@@ -36,7 +36,7 @@ public class ReviewController {
 
     @PostMapping("/api/reviews")
     @SecurityRequirement(name = "bearerAuth")
-    @Operation(summary = "Tạo đánh giá (chỉ người có lượt đặt hợp lệ)")
+    @Operation(summary = "Tạo đánh giá (chỉ người chơi đã hoàn thành trận bóng)")
     public ResponseEntity<ApiResponse<ReviewResponse>> create(@Valid @RequestBody CreateReviewRequest request) {
         ReviewResponse created = reviewService.create(SecurityUtils.getCurrentUserId(), request);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -45,7 +45,7 @@ public class ReviewController {
 
     @GetMapping("/api/owner/reviews")
     @SecurityRequirement(name = "bearerAuth")
-    @Operation(summary = "Danh sách đánh giá trên các sân của chủ sân hiện tại")
+    @Operation(summary = "Chủ sân xem đánh giá theo từng sân (chỉ xem, không sửa/xóa)")
     public ResponseEntity<ApiResponse<PageResponse<ReviewResponse>>> ownerReviews(
             @RequestParam(required = false) Long fieldId,
             @RequestParam(required = false) Integer rating,

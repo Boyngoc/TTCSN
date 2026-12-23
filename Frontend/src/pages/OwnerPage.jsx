@@ -1,55 +1,47 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  AlertTriangle,
   Building2,
   CalendarCheck,
   Check,
   CheckCircle2,
   Clock,
+  ExternalLink,
   Eye,
   Landmark,
+  Lock,
+  Mail,
+  MessageSquare,
+  Phone,
   Plus,
   QrCode,
+  RefreshCw,
+  Send,
   Star,
   X,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { formatCountdown, getRemainingSeconds } from '../components/DepositQrModal.jsx'
+import { formatCountdown, useHoldCountdown } from '../components/DepositQrModal.jsx'
 import PageHeading from '../components/PageHeading.jsx'
 import { EmptyState, ErrorMessage, Loading, Notice } from '../components/Feedback.jsx'
+import { useAuth } from '../contexts/AuthContext.jsx'
+import { useSiteSettings } from '../contexts/SiteSettingsContext.jsx'
 import {
   queryKeys,
   useFieldTypes,
   useOwnerBookings,
   useOwnerPaymentSettings,
   useOwnerReviews,
+  useProfile,
   useVietQrBanks,
 } from '../hooks/useApi.js'
-import { bookingsApi, fieldsApi, paymentSettingsApi } from '../services/api/resources.js'
+import { bookingsApi, fieldsApi, paymentSettingsApi, usersApi } from '../services/api/resources.js'
 import { getErrorMessage } from '../services/api/client.js'
 import { formatDate, formatPrice, statusLabel } from '../utils/format.js'
 
 function OwnerHoldBadge({ booking, onExpired }) {
-  const [remaining, setRemaining] = useState(() => getRemainingSeconds(booking.holdExpiresAt))
-
-  useEffect(() => {
-    const initial = getRemainingSeconds(booking.holdExpiresAt)
-    setRemaining(initial)
-    if (booking.status !== 'PENDING' || booking.depositConfirmed || !booking.holdExpiresAt) return
-    if (initial <= 0) {
-      onExpired?.()
-      return
-    }
-    const timer = setInterval(() => {
-      const next = getRemainingSeconds(booking.holdExpiresAt)
-      setRemaining(next)
-      if (next <= 0) {
-        clearInterval(timer)
-        onExpired?.()
-      }
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [booking.holdExpiresAt, booking.status, booking.depositConfirmed, onExpired])
+  const remaining = useHoldCountdown(booking, { onExpired })
 
   if (booking.status !== 'PENDING') return null
   if (booking.depositConfirmed) {
@@ -389,23 +381,241 @@ function PaymentSettingsTab({ onNotify, onError }) {
   )
 }
 
+function OwnerApprovalBanner({ profileData, onRecheck, onSubmitted, isRechecking }) {
+  const { settings } = useSiteSettings()
+  const [showContactForm, setShowContactForm] = useState(false)
+  const [note, setNote] = useState(profileData?.ownerVerificationNote || '')
+  const [sentNotice, setSentNotice] = useState('')
+
+  useEffect(() => {
+    if (profileData?.ownerVerificationNote && !note) {
+      setNote(profileData.ownerVerificationNote)
+    }
+  }, [profileData?.ownerVerificationNote])
+
+  const sendRequest = useMutation({
+    mutationFn: () => usersApi.submitOwnerVerification({ note: note.trim() }),
+    onSuccess: (updated) => {
+      setShowContactForm(false)
+      onSubmitted?.(updated)
+      setSentNotice('Đã gửi hồ sơ xét duyệt tới Quản trị viên. Admin sẽ kiểm tra hồ sơ và kích hoạt tài khoản cho bạn sớm nhất!')
+    },
+  })
+
+  const hasSubmitted = Boolean(profileData?.ownerVerificationNote)
+  const submittedAtText = profileData?.ownerVerificationSubmittedAt
+    ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(
+        new Date(profileData.ownerVerificationSubmittedAt)
+      )
+    : null
+
+  const adminPhone = settings.phone || '1900 6868 / 0901 234 567'
+  const firstPhoneDigits = adminPhone.split('/')[0].replace(/[^0-9+]/g, '')
+  const adminEmail = settings.email || settings.supportEmail || 'hotro@sannha.vn'
+
+  return (
+    <section
+      role="alert"
+      className="mb-6 rounded-3xl border-2 border-amber-300 bg-amber-50/95 p-5 shadow-sm dark:border-amber-700/80 dark:bg-amber-950/40 sm:p-6"
+    >
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex items-start gap-3.5">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-500 text-white shadow-sm">
+            <AlertTriangle size={22} />
+          </span>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-amber-900 dark:bg-amber-900/70 dark:text-amber-200">
+                Chờ Admin xét duyệt hồ sơ
+              </span>
+            </div>
+            <h2 className="mt-2 text-lg font-black text-amber-950 dark:text-amber-100">
+              Tài khoản chủ sân của bạn chưa được Quản trị viên xét duyệt
+            </h2>
+            <p className="mt-1 text-sm leading-6 text-amber-900/90 dark:text-amber-200/90">
+              Trong thời gian chờ duyệt, <strong>toàn bộ chức năng quản lý sân</strong> (thêm/sửa/xóa sân, duyệt đơn đặt cọc, xem đánh giá, cài đặt thanh toán) tạm thời bị khóa. Vui lòng liên hệ Admin bên dưới để gửi hồ sơ xét duyệt chủ sân:
+            </p>
+
+            <div className="mt-3.5 flex flex-wrap items-center gap-2.5 text-xs font-bold">
+              <a
+                href={`tel:${firstPhoneDigits}`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-white px-3.5 py-1.5 text-amber-900 transition hover:bg-amber-100 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200 dark:hover:bg-amber-900/40"
+              >
+                <Phone size={14} />
+                Hotline Admin: {adminPhone}
+              </a>
+              <a
+                href={`mailto:${adminEmail}?subject=${encodeURIComponent(`Xét duyệt hồ sơ chủ sân - ${profileData?.email || ''}`)}`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-white px-3.5 py-1.5 text-amber-900 transition hover:bg-amber-100 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200 dark:hover:bg-amber-900/40"
+              >
+                <Mail size={14} />
+                Email: {adminEmail}
+              </a>
+              {settings.zaloUrl && (
+                <a
+                  href={settings.zaloUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-white px-3.5 py-1.5 text-amber-900 transition hover:bg-amber-100 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200 dark:hover:bg-amber-900/40"
+                >
+                  <MessageSquare size={14} />
+                  Zalo hỗ trợ
+                  <ExternalLink size={12} />
+                </a>
+              )}
+              {settings.facebookUrl && (
+                <a
+                  href={settings.facebookUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-white px-3.5 py-1.5 text-amber-900 transition hover:bg-amber-100 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200 dark:hover:bg-amber-900/40"
+                >
+                  Facebook Admin
+                  <ExternalLink size={12} />
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap gap-2 lg:flex-col">
+          <button
+            type="button"
+            onClick={() => {
+              setSentNotice('')
+              setShowContactForm((prev) => !prev)
+            }}
+            className="btn-primary cursor-pointer justify-center"
+          >
+            <Send size={15} />
+            {showContactForm
+              ? 'Ẩn biểu mẫu gửi hồ sơ'
+              : hasSubmitted
+              ? 'Cập nhật hồ sơ đã gửi'
+              : 'Gửi hồ sơ xét duyệt'}
+          </button>
+          <button
+            type="button"
+            onClick={onRecheck}
+            disabled={isRechecking}
+            className="btn-secondary cursor-pointer justify-center"
+          >
+            <RefreshCw size={15} className={isRechecking ? 'animate-spin' : ''} />
+            {isRechecking ? 'Đang kiểm tra...' : 'Kiểm tra trạng thái duyệt'}
+          </button>
+        </div>
+      </div>
+
+      {sentNotice && (
+        <div className="mt-4">
+          <Notice>{sentNotice}</Notice>
+        </div>
+      )}
+
+      {hasSubmitted && !showContactForm && (
+        <div className="mt-4 rounded-2xl border border-amber-200 bg-white/90 p-4 text-sm dark:border-amber-800/60 dark:bg-slate-900/90">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-bold text-pitch-700 dark:text-pitch-300">
+              <CheckCircle2 size={15} />
+              Hồ sơ xét duyệt bạn đã gửi cho Admin
+            </span>
+            {submittedAtText && (
+              <span className="text-xs text-slate-400">Gửi lúc {submittedAtText}</span>
+            )}
+          </div>
+          <p className="mt-2 whitespace-pre-line text-xs leading-5 text-slate-600 dark:text-slate-300">
+            {profileData.ownerVerificationNote}
+          </p>
+        </div>
+      )}
+
+      {showContactForm && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            sendRequest.mutate()
+          }}
+          className="mt-4 space-y-3 rounded-2xl border border-amber-200 bg-white p-4 dark:border-amber-800/70 dark:bg-slate-900"
+        >
+          <p className="text-sm font-bold text-slate-900 dark:text-white">
+            Gửi thông tin hồ sơ cụm sân tới Quản trị viên
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Tài khoản gửi: <strong>{profileData?.fullName}</strong> ({profileData?.email} · SĐT: {profileData?.phone || 'Chưa cập nhật'})
+          </p>
+          <label className="field-label" htmlFor="owner-verify-note">
+            Thông tin hồ sơ cụm sân (tên cụm sân, địa chỉ, số lượng sân, giấy tờ / link Google Maps...)
+            <textarea
+              id="owner-verify-note"
+              rows={3}
+              required
+              maxLength={900}
+              className="input-control min-h-[84px]"
+              placeholder="Ví dụ: Cụm sân bóng Mỹ Đình, địa chỉ..., gồm 4 sân 7 người, link Google Maps..."
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+          {sendRequest.isError && <ErrorMessage message={getErrorMessage(sendRequest.error)} />}
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={sendRequest.isPending} className="btn-primary cursor-pointer">
+              <Send size={15} />
+              {sendRequest.isPending ? 'Đang gửi hồ sơ...' : 'Gửi tới Admin ngay'}
+            </button>
+            <button type="button" onClick={() => setShowContactForm(false)} className="btn-secondary cursor-pointer">
+              Hủy
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  )
+}
+
 export default function OwnerPage() {
+  const { user, updateUser } = useAuth()
+  const profile = useProfile()
+  const profileData = profile.data || user
+  const waitingApprovalCheck = profile.isLoading && user?.ownerApproved === undefined
+  const isOwnerApproved = !waitingApprovalCheck && (profileData ? profileData.ownerApproved !== false : false)
+
+  useEffect(() => {
+    if (profile.data) {
+      updateUser(profile.data)
+    }
+  }, [profile.data, updateUser])
+
   const [tab, setTab] = useState('fields')
   const [editing, setEditing] = useState(null)
   const [showForm, setShowForm] = useState(false)
   const [bookingsPage, setBookingsPage] = useState(0)
   const [fieldsPage, setFieldsPage] = useState(0)
   const [reviewsPage, setReviewsPage] = useState(0)
+  const [reviewFieldFilter, setReviewFieldFilter] = useState('')
+  const [reviewRatingFilter, setReviewRatingFilter] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const types = useFieldTypes()
-  const bookings = useOwnerBookings(bookingsPage, tab === 'bookings')
-  const reviews = useOwnerReviews(reviewsPage, tab === 'reviews')
+  const types = useFieldTypes(isOwnerApproved)
+  const bookings = useOwnerBookings(bookingsPage, isOwnerApproved && tab === 'bookings')
+  const reviews = useOwnerReviews(
+    {
+      page: reviewsPage,
+      size: 10,
+      fieldId: reviewFieldFilter || undefined,
+      rating: reviewRatingFilter || undefined,
+    },
+    isOwnerApproved && tab === 'reviews'
+  )
   const queryClient = useQueryClient()
   const fields = useQuery({
     queryKey: ['owner', 'fields', fieldsPage],
     queryFn: () => fieldsApi.owner({ page: fieldsPage, size: 10 }),
-    enabled: tab === 'fields',
+    enabled: isOwnerApproved && tab === 'fields',
+  })
+  const allOwnerFields = useQuery({
+    queryKey: ['owner', 'fields', 'all-filter'],
+    queryFn: () => fieldsApi.owner({ page: 0, size: 100 }),
+    enabled: isOwnerApproved && tab === 'reviews',
   })
 
   const invalidateBookingCaches = () =>
@@ -439,24 +649,47 @@ export default function OwnerPage() {
   const nav = (value, label, Icon) => (
     <button
       type="button"
-      onClick={() => switchTab(value)}
-      className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition cursor-pointer ${
-        tab === value
-          ? 'bg-pitch-600 text-white shadow-sm'
-          : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+      disabled={!isOwnerApproved}
+      onClick={() => isOwnerApproved && switchTab(value)}
+      className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition ${
+        !isOwnerApproved
+          ? 'cursor-not-allowed bg-slate-100 text-slate-400 opacity-70 dark:bg-slate-800/60 dark:text-slate-500'
+          : tab === value
+          ? 'cursor-pointer bg-pitch-600 text-white shadow-sm'
+          : 'cursor-pointer bg-white text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
       }`}
     >
-      <Icon size={16} />
+      {isOwnerApproved ? <Icon size={16} /> : <Lock size={14} />}
       {label}
     </button>
   )
 
+  if (waitingApprovalCheck) {
+    return (
+      <div className="page-wrap">
+        <Loading label="Đang kiểm tra trạng thái xét duyệt hồ sơ chủ sân..." />
+      </div>
+    )
+  }
+
   return (
     <div className="page-wrap">
+      {!isOwnerApproved && (
+        <OwnerApprovalBanner
+          profileData={profileData}
+          isRechecking={profile.isFetching}
+          onRecheck={() => profile.refetch()}
+          onSubmitted={(updated) => {
+            queryClient.setQueryData(queryKeys.profile, updated)
+            updateUser(updated)
+          }}
+        />
+      )}
+
       <PageHeading
         eyebrow="Không gian chủ sân"
         title="Quản lý sân bóng"
-        description="Quản lý sân, duyệt đơn đặt cọc VietQR, xem đánh giá và cấu hình tài khoản ngân hàng của bạn."
+        description="Quản lý sân, duyệt đơn đặt cọc, xem đánh giá và cấu hình tài khoản ngân hàng của bạn."
       />
       <div className="mb-6 flex flex-wrap gap-2">
         {nav('fields', 'Sân của tôi', Building2)}
@@ -465,18 +698,32 @@ export default function OwnerPage() {
         {nav('payment', 'Cài đặt thanh toán', Landmark)}
       </div>
 
-      {message && (
-        <div className="mb-5">
-          <Notice>{message}</Notice>
-        </div>
-      )}
-      {error && (
-        <div className="mb-5">
-          <ErrorMessage message={error} />
-        </div>
-      )}
+      {!isOwnerApproved ? (
+        <section className="rounded-3xl border border-dashed border-slate-300 bg-white/80 p-8 text-center dark:border-slate-700 dark:bg-slate-900/70 sm:p-12">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+            <Lock size={26} />
+          </span>
+          <h3 className="mt-4 text-xl font-black text-slate-900 dark:text-white">
+            Các chức năng quản lý sân đang tạm khóa
+          </h3>
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+            Sau khi Quản trị viên xét duyệt hồ sơ chủ sân của bạn, toàn bộ tính năng quản lý sân bóng, duyệt đơn đặt cọc, xem đánh giá và cài đặt thanh toán VietQR sẽ tự động được mở khóa.
+          </p>
+        </section>
+      ) : (
+        <>
+          {message && (
+            <div className="mb-5">
+              <Notice>{message}</Notice>
+            </div>
+          )}
+          {error && (
+            <div className="mb-5">
+              <ErrorMessage message={error} />
+            </div>
+          )}
 
-      {tab === 'fields' && (
+          {tab === 'fields' && (
         <>
           <div className="mb-4 flex justify-end">
             <button
@@ -539,6 +786,19 @@ export default function OwnerPage() {
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="btn-secondary cursor-pointer"
+                        onClick={() => {
+                          setReviewFieldFilter(String(field.id))
+                          setReviewRatingFilter('')
+                          setReviewsPage(0)
+                          switchTab('reviews')
+                        }}
+                      >
+                        <Star size={15} />
+                        Xem đánh giá
+                      </button>
                       <button
                         type="button"
                         className="btn-secondary cursor-pointer"
@@ -741,66 +1001,154 @@ export default function OwnerPage() {
           <EmptyState title="Chưa có yêu cầu đặt sân" />
         ))}
 
-      {tab === 'reviews' &&
-        (reviews.isLoading ? (
-          <Loading />
-        ) : reviews.isError ? (
-          <ErrorMessage message={getErrorMessage(reviews.error)} onRetry={reviews.refetch} />
-        ) : reviews.data?.content?.length ? (
-          <>
-            <div className="space-y-3">
-              {reviews.data.content.map((review) => (
-                <article
-                  key={review.id}
-                  className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+      {tab === 'reviews' && (
+        <>
+          <div className="mb-5 flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-end sm:justify-between dark:border-slate-800 dark:bg-slate-900">
+            <div className="grid flex-1 gap-3 sm:grid-cols-2">
+              <label className="field-label" htmlFor="owner-review-field-filter">
+                Lọc theo sân
+                <select
+                  id="owner-review-field-filter"
+                  className="input-control"
+                  value={reviewFieldFilter}
+                  onChange={(e) => {
+                    setReviewFieldFilter(e.target.value)
+                    setReviewsPage(0)
+                  }}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="font-extrabold text-slate-900 dark:text-white">{review.fieldName}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {review.userFullName} · {formatDate(review.createdAt?.slice(0, 10))}
-                      </p>
-                    </div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
-                      <Star size={14} fill="currentColor" />
-                      {review.rating}/5
-                    </span>
-                  </div>
-                  {review.comment && (
-                    <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">{review.comment}</p>
-                  )}
-                </article>
-              ))}
+                  <option value="">Tất cả sân của tôi</option>
+                  {(allOwnerFields.data?.content || []).map((field) => (
+                    <option key={field.id} value={field.id}>
+                      {field.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="field-label" htmlFor="owner-review-rating-filter">
+                Lọc theo số sao
+                <select
+                  id="owner-review-rating-filter"
+                  className="input-control"
+                  value={reviewRatingFilter}
+                  onChange={(e) => {
+                    setReviewRatingFilter(e.target.value)
+                    setReviewsPage(0)
+                  }}
+                >
+                  <option value="">Tất cả mức sao</option>
+                  {[5, 4, 3, 2, 1].map((score) => (
+                    <option key={score} value={score}>
+                      {score} sao
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-            {reviews.data.totalPages > 1 && (
-              <div className="mt-7 flex items-center justify-center gap-3">
-                <button
-                  type="button"
-                  className="btn-secondary cursor-pointer"
-                  disabled={reviewsPage === 0}
-                  onClick={() => setReviewsPage((current) => current - 1)}
-                >
-                  Trang trước
-                </button>
-                <span className="text-sm text-slate-500 dark:text-slate-400">
-                  Trang {reviews.data.page + 1} / {reviews.data.totalPages}
-                </span>
-                <button
-                  type="button"
-                  className="btn-secondary cursor-pointer"
-                  disabled={reviewsPage + 1 >= reviews.data.totalPages}
-                  onClick={() => setReviewsPage((current) => current + 1)}
-                >
-                  Trang sau
-                </button>
-              </div>
+
+            {(reviewFieldFilter || reviewRatingFilter) && (
+              <button
+                type="button"
+                className="btn-secondary shrink-0 cursor-pointer"
+                onClick={() => {
+                  setReviewFieldFilter('')
+                  setReviewRatingFilter('')
+                  setReviewsPage(0)
+                }}
+              >
+                Xóa bộ lọc
+              </button>
             )}
-          </>
-        ) : (
-          <EmptyState title="Chưa có đánh giá nào cho sân của bạn" />
-        ))}
+          </div>
+
+          <p className="mb-4 text-xs font-medium text-slate-500 dark:text-slate-400">
+            Chế độ chỉ xem: Chủ sân có thể theo dõi đánh giá theo từng sân nhưng không thể chỉnh sửa hoặc xóa đánh giá của người chơi.
+          </p>
+
+          {reviews.isLoading ? (
+            <Loading />
+          ) : reviews.isError ? (
+            <ErrorMessage message={getErrorMessage(reviews.error)} onRetry={reviews.refetch} />
+          ) : reviews.data?.content?.length ? (
+            <>
+              <div className="space-y-3">
+                {reviews.data.content.map((review) => (
+                  <article
+                    key={review.id}
+                    className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-extrabold text-slate-900 dark:text-white">
+                          {review.fieldName || `Sân #${review.fieldId}`}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {review.userFullName} · {formatDate(review.createdAt?.slice(0, 10))}
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
+                        <span className="flex items-center gap-0.5" aria-hidden="true">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <Star
+                              key={star}
+                              size={13}
+                              className={star <= review.rating ? 'text-amber-400' : 'text-slate-300 dark:text-slate-700'}
+                              fill={star <= review.rating ? 'currentColor' : 'none'}
+                            />
+                          ))}
+                        </span>
+                        <span className="ml-1">{review.rating}/5</span>
+                      </span>
+                    </div>
+                    {review.comment ? (
+                      <p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600 dark:text-slate-300">
+                        {review.comment}
+                      </p>
+                    ) : (
+                      <p className="mt-3 text-xs italic text-slate-400 dark:text-slate-500">
+                        Người chơi không để lại bình luận.
+                      </p>
+                    )}
+                  </article>
+                ))}
+              </div>
+              {reviews.data.totalPages > 1 && (
+                <div className="mt-7 flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    className="btn-secondary cursor-pointer"
+                    disabled={reviewsPage === 0}
+                    onClick={() => setReviewsPage((current) => current - 1)}
+                  >
+                    Trang trước
+                  </button>
+                  <span className="text-sm text-slate-500 dark:text-slate-400">
+                    Trang {reviews.data.page + 1} / {reviews.data.totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-secondary cursor-pointer"
+                    disabled={reviewsPage + 1 >= reviews.data.totalPages}
+                    onClick={() => setReviewsPage((current) => current + 1)}
+                  >
+                    Trang sau
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <EmptyState title="Chưa có đánh giá nào phù hợp">
+              {reviewFieldFilter || reviewRatingFilter
+                ? 'Thử chọn sân khác hoặc xóa bộ lọc để xem toàn bộ đánh giá.'
+                : 'Khi người chơi hoàn thành trận bóng và gửi đánh giá, nội dung sẽ hiển thị tại đây.'}
+            </EmptyState>
+          )}
+        </>
+      )}
 
       {tab === 'payment' && <PaymentSettingsTab onNotify={setMessage} onError={setError} />}
+        </>
+      )}
     </div>
   )
 }

@@ -5,11 +5,14 @@ import com.example.footballbooking.dto.booking.BookingResponse;
 import com.example.footballbooking.dto.booking.DepositInfoResponse;
 import com.example.footballbooking.entity.Booking;
 import com.example.footballbooking.entity.User;
+import com.example.footballbooking.enums.BookingStatus;
 import com.example.footballbooking.service.impl.VietQrServiceImpl;
 import org.springframework.data.domain.Page;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Set;
 
 /**
@@ -24,6 +27,13 @@ public final class BookingMapper {
 
     public static BookingResponse toResponse(Booking booking, boolean reviewed) {
         DepositInfoResponse depositInfo = buildDepositInfo(booking);
+        Long holdRemainingSeconds = null;
+        if (booking.getStatus() == BookingStatus.PENDING
+                && booking.getDepositConfirmedAt() == null
+                && booking.getHoldExpiresAt() != null) {
+            long diffMillis = Duration.between(LocalDateTime.now(), booking.getHoldExpiresAt()).toMillis();
+            holdRemainingSeconds = diffMillis > 0 ? (diffMillis + 999L) / 1000L : 0L;
+        }
         return new BookingResponse(
                 booking.getId(),
                 booking.getField().getId(),
@@ -39,6 +49,7 @@ public final class BookingMapper {
                 reviewed,
                 booking.getDepositAmount(),
                 booking.getHoldExpiresAt(),
+                holdRemainingSeconds,
                 booking.getDepositConfirmedAt() != null,
                 booking.getDepositConfirmedAt(),
                 depositInfo

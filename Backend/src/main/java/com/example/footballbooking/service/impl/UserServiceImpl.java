@@ -32,9 +32,8 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public UserResponse updateProfile(Long userId, UpdateUserRequest request) {
         User user = findUserOrThrow(userId);
-        // Chỉ cho phép cập nhật họ tên và số điện thoại; email/role/status không đổi ở đây
-        user.setFullName(request.fullName());
-        user.setPhone(request.phone());
+        // Chỉ cho phép cập nhật họ tên; email, số điện thoại, vai trò và trạng thái không được phép thay đổi
+        user.setFullName(request.fullName().trim());
         return UserMapper.toResponse(userRepository.save(user));
     }
 

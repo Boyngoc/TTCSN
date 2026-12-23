@@ -5,6 +5,7 @@ import com.example.footballbooking.dto.payment.OwnerPaymentSettingsResponse;
 import com.example.footballbooking.dto.payment.UpdateOwnerPaymentSettingsRequest;
 import com.example.footballbooking.dto.payment.VietQrBankResponse;
 import com.example.footballbooking.entity.User;
+import com.example.footballbooking.exception.ForbiddenException;
 import com.example.footballbooking.exception.ResourceNotFoundException;
 import com.example.footballbooking.repository.UserRepository;
 import com.example.footballbooking.security.SecurityUtils;
@@ -23,13 +24,17 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * REST API cấu hình tài khoản ngân hàng VietQR của chủ sân và danh sách ngân hàng VietQR.
+ * REST API cấu hình tài khoản ngân hàng VietQR của chủ sân và danh sách ngân
+ * hàng VietQR.
  */
 @RestController
-@Tag(name = "Payment & VietQR", description = "Cấu hình tài khoản nhận đặt cọc VietQR của chủ sân")
+@Tag(name = "Payment & VietQR", description = "Cấu hình tài khoản nhận đặt cọc của chủ sân")
 public class OwnerPaymentSettingsController {
 
     private static final int DEFAULT_DEPOSIT_PERCENT = 30;
+    private static final String OWNER_PENDING_APPROVAL_MESSAGE =
+            "Tài khoản chủ sân của bạn đang chờ Quản trị viên xét duyệt hồ sơ. "
+                    + "Vui lòng liên hệ Admin để gửi hồ sơ xét duyệt trước khi sử dụng chức năng quản lý sân.";
 
     private final UserRepository userRepository;
     private final VietQrService vietQrService;
@@ -52,6 +57,9 @@ public class OwnerPaymentSettingsController {
     public ResponseEntity<ApiResponse<OwnerPaymentSettingsResponse>> getOwnerPaymentSettings() {
         User owner = userRepository.findById(SecurityUtils.getCurrentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản chủ sân"));
+        if (!owner.isOwnerApproved()) {
+            throw new ForbiddenException(OWNER_PENDING_APPROVAL_MESSAGE);
+        }
         return ResponseEntity.ok(ApiResponse.success(toResponse(owner)));
     }
 
@@ -63,13 +71,17 @@ public class OwnerPaymentSettingsController {
             @Valid @RequestBody UpdateOwnerPaymentSettingsRequest request) {
         User owner = userRepository.findById(SecurityUtils.getCurrentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản chủ sân"));
+        if (!owner.isOwnerApproved()) {
+            throw new ForbiddenException(OWNER_PENDING_APPROVAL_MESSAGE);
+        }
         owner.setBankCode(request.bankCode().trim().toUpperCase());
         owner.setBankName(request.bankName().trim());
         owner.setBankAccountNumber(request.bankAccountNumber().trim().replaceAll("\\s+", ""));
         owner.setBankAccountName(request.bankAccountName().trim().toUpperCase());
         owner.setDepositPercent(request.depositPercent());
         User saved = userRepository.save(owner);
-        return ResponseEntity.ok(ApiResponse.success("Đã lưu cấu hình tài khoản nhận đặt cọc VietQR", toResponse(saved)));
+        return ResponseEntity
+                .ok(ApiResponse.success("Đã lưu cấu hình tài khoản nhận đặt cọc VietQR", toResponse(saved)));
     }
 
     private OwnerPaymentSettingsResponse toResponse(User owner) {
@@ -79,7 +91,6 @@ public class OwnerPaymentSettingsController {
                 owner.getBankAccountNumber(),
                 owner.getBankAccountName(),
                 owner.getDepositPercent() != null ? owner.getDepositPercent() : DEFAULT_DEPOSIT_PERCENT,
-                owner.hasBankSettingsConfigured()
-        );
+                owner.hasBankSettingsConfigured());
     }
 }

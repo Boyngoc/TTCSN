@@ -92,7 +92,29 @@ class AuthServiceImplTest {
         assertThat(saved.getPassword()).isEqualTo("HASHED");
         assertThat(saved.getRole()).isEqualTo(Role.USER);
         assertThat(saved.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(saved.isOwnerApproved()).isTrue();
         assertThat(otp.isUsed()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Đăng ký tài khoản chủ sân (OWNER) mặc định chưa được Admin duyệt (ownerApproved=false)")
+    void register_owner_startsUnapproved() {
+        EmailOtp otp = validOtp("owner-new@gmail.com", "654321");
+        when(userRepository.existsByEmail("owner-new@gmail.com")).thenReturn(false);
+        when(emailOtpRepository.findTopByEmailOrderByCreatedAtDesc("owner-new@gmail.com")).thenReturn(Optional.of(otp));
+        when(passwordEncoder.encode("123456")).thenReturn("HASHED");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var response = authService.register(
+                new RegisterRequest("Chủ Sân Mới", "owner-new@gmail.com", "123456", "0901234567", Role.OWNER, "654321"));
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(captor.capture());
+        User saved = captor.getValue();
+        assertThat(saved.getRole()).isEqualTo(Role.OWNER);
+        assertThat(saved.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(saved.isOwnerApproved()).isFalse();
+        assertThat(response.ownerApproved()).isFalse();
     }
 
     @Test

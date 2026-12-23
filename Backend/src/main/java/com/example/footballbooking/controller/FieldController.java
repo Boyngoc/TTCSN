@@ -48,18 +48,19 @@ public class FieldController {
     }
 
     @GetMapping
-    @Operation(summary = "Tìm kiếm sân (từ khóa, địa chỉ, loại sân, khoảng giá) + phân trang")
+    @Operation(summary = "Tìm kiếm sân (từ khóa, địa chỉ, loại sân, khoảng giá, ngày) + phân trang")
     public ResponseEntity<ApiResponse<PageResponse<FieldResponse>>> search(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String address,
             @RequestParam(required = false) Long fieldType,
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) LocalDate date,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         Pageable pageable = PageRequest.of(page, size);
         PageResponse<FieldResponse> result =
-                fieldService.search(keyword, address, fieldType, minPrice, maxPrice, pageable);
+                fieldService.search(keyword, address, fieldType, minPrice, maxPrice, date, pageable);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 

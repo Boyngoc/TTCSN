@@ -8,6 +8,7 @@ import com.example.footballbooking.dto.field.UpdateFieldRequest;
 import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * Nghiệp vụ quản lý sân bóng.
@@ -18,8 +19,14 @@ import java.math.BigDecimal;
 public interface FieldService {
 
     /** Tìm kiếm sân công khai (chỉ sân ACTIVE), có lọc và phân trang. */
+    default PageResponse<FieldResponse> search(String keyword, String address, Long fieldTypeId,
+                                               BigDecimal minPrice, BigDecimal maxPrice, Pageable pageable) {
+        return search(keyword, address, fieldTypeId, minPrice, maxPrice, null, pageable);
+    }
+
+    /** Tìm kiếm sân công khai kèm kiểm tra trạng thái full lịch theo ngày (mặc định hôm nay). */
     PageResponse<FieldResponse> search(String keyword, String address, Long fieldTypeId,
-                                       BigDecimal minPrice, BigDecimal maxPrice, Pageable pageable);
+                                       BigDecimal minPrice, BigDecimal maxPrice, LocalDate date, Pageable pageable);
 
     /** Xem chi tiết một sân, kèm điểm đánh giá trung bình. */
     FieldResponse getById(Long fieldId);

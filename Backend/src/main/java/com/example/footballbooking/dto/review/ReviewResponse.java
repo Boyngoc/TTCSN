@@ -7,7 +7,9 @@ import java.time.LocalDateTime;
  */
 public record ReviewResponse(
         Long id,
+        Long bookingId,
         Long fieldId,
+        String fieldName,
         Long userId,
         String userFullName,
         Integer rating,

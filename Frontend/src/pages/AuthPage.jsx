@@ -102,7 +102,7 @@ export default function AuthPage({ mode }) {
     mutationFn: (payload) => (isRegister ? authApi.register(payload) : authApi.login(payload)),
     onSuccess: (response) => {
       if (isRegister) {
-        navigate('/dang-nhap', { replace: true, state: { registered: true } })
+        navigate('/dang-nhap', { replace: true, state: { registered: true, registeredRole: role } })
       } else {
         login(response)
         const userRole = response.data.data.user.role
@@ -273,7 +273,7 @@ export default function AuthPage({ mode }) {
                   <ShieldCheck size={20} />
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Giữ chỗ 5 phút & VietQR đặt cọc</h3>
+                  <h3 className="text-sm font-bold text-white">Giữ chỗ 5 phút & đặt cọc</h3>
                   <p className="mt-1 text-xs leading-relaxed text-emerald-100/85">
                     Khung giờ được khóa ngay 5 phút để bạn chuyển khoản đặt cọc qua VietQR minh bạch, chống trùng lịch tuyệt đối.
                   </p>
@@ -314,9 +314,13 @@ export default function AuthPage({ mode }) {
             </div>
 
             {location.state?.registered && (
-              <div className="mt-5 flex items-center gap-2 rounded-xl border border-pitch-100 bg-pitch-50 p-3.5 text-xs font-semibold text-pitch-700 dark:border-pitch-800 dark:bg-pitch-950/60 dark:text-pitch-300">
-                <CheckCircle2 size={16} className="shrink-0 text-pitch-600 dark:text-pitch-400" />
-                <span>Tạo tài khoản thành công! Vui lòng đăng nhập để bắt đầu.</span>
+              <div className="mt-5 flex items-start gap-2 rounded-xl border border-pitch-100 bg-pitch-50 p-3.5 text-xs font-semibold text-pitch-700 dark:border-pitch-800 dark:bg-pitch-950/60 dark:text-pitch-300">
+                <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-pitch-600 dark:text-pitch-400" />
+                <span>
+                  {location.state?.registeredRole === 'OWNER'
+                    ? 'Tạo tài khoản chủ sân thành công! Vui lòng đăng nhập và liên hệ Admin để gửi hồ sơ xét duyệt trước khi sử dụng chức năng quản lý sân.'
+                    : 'Tạo tài khoản thành công! Vui lòng đăng nhập để bắt đầu.'}
+                </span>
               </div>
             )}
 
@@ -337,24 +341,21 @@ export default function AuthPage({ mode }) {
                     <button
                       type="button"
                       onClick={() => setRole('USER')}
-                      className={`flex items-start gap-3 rounded-2xl p-3.5 text-left transition-all cursor-pointer ${
-                        role === 'USER'
+                      className={`flex items-start gap-3 rounded-2xl p-3.5 text-left transition-all cursor-pointer ${role === 'USER'
                           ? 'border-2 border-pitch-600 bg-pitch-50 shadow-sm dark:border-pitch-500 dark:bg-pitch-950/70'
                           : 'border border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800/80 dark:hover:border-slate-600'
-                      }`}
+                        }`}
                     >
                       <span
-                        className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl transition ${
-                          role === 'USER' ? 'bg-pitch-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'
-                        }`}
+                        className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl transition ${role === 'USER' ? 'bg-pitch-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'
+                          }`}
                       >
                         <UserRound size={18} />
                       </span>
                       <div>
                         <p
-                          className={`text-sm font-extrabold leading-tight ${
-                            role === 'USER' ? 'text-pitch-900 dark:text-pitch-200' : 'text-slate-800 dark:text-slate-200'
-                          }`}
+                          className={`text-sm font-extrabold leading-tight ${role === 'USER' ? 'text-pitch-900 dark:text-pitch-200' : 'text-slate-800 dark:text-slate-200'
+                            }`}
                         >
                           Khách hàng
                         </p>
@@ -365,24 +366,21 @@ export default function AuthPage({ mode }) {
                     <button
                       type="button"
                       onClick={() => setRole('OWNER')}
-                      className={`flex items-start gap-3 rounded-2xl p-3.5 text-left transition-all cursor-pointer ${
-                        role === 'OWNER'
+                      className={`flex items-start gap-3 rounded-2xl p-3.5 text-left transition-all cursor-pointer ${role === 'OWNER'
                           ? 'border-2 border-pitch-600 bg-pitch-50 shadow-sm dark:border-pitch-500 dark:bg-pitch-950/70'
                           : 'border border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800/80 dark:hover:border-slate-600'
-                      }`}
+                        }`}
                     >
                       <span
-                        className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl transition ${
-                          role === 'OWNER' ? 'bg-pitch-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'
-                        }`}
+                        className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl transition ${role === 'OWNER' ? 'bg-pitch-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'
+                          }`}
                       >
                         <Building2 size={18} />
                       </span>
                       <div>
                         <p
-                          className={`text-sm font-extrabold leading-tight ${
-                            role === 'OWNER' ? 'text-pitch-900 dark:text-pitch-200' : 'text-slate-800 dark:text-slate-200'
-                          }`}
+                          className={`text-sm font-extrabold leading-tight ${role === 'OWNER' ? 'text-pitch-900 dark:text-pitch-200' : 'text-slate-800 dark:text-slate-200'
+                            }`}
                         >
                           Chủ sân
                         </p>

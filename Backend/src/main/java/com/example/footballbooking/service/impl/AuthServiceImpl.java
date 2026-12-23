@@ -116,6 +116,8 @@ public class AuthServiceImpl implements AuthService {
         Role assignedRole = (request.role() == Role.OWNER) ? Role.OWNER : Role.USER;
         user.setRole(assignedRole);
         user.setStatus(UserStatus.ACTIVE);
+        // Tài khoản chủ sân đăng ký mới phải chờ Admin xét duyệt hồ sơ trước khi dùng chức năng quản lý sân
+        user.setOwnerApproved(assignedRole != Role.OWNER);
 
         return UserMapper.toResponse(userRepository.save(user));
     }
@@ -139,7 +141,7 @@ public class AuthServiceImpl implements AuthService {
 
         String token = jwtService.generateToken(user.getEmail(), user.getRole().name());
         LoginResponse.UserSummary summary =
-                new LoginResponse.UserSummary(user.getId(), user.getFullName(), user.getRole());
+                new LoginResponse.UserSummary(user.getId(), user.getFullName(), user.getRole(), user.isOwnerApproved());
         return new LoginResponse(token, TOKEN_TYPE, summary);
     }
 

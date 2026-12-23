@@ -57,10 +57,11 @@ export function useReviews(id) {
   return useQuery({ queryKey: queryKeys.reviews(id), queryFn: () => reviewsApi.field(id), enabled: Boolean(id) })
 }
 
-export function useOwnerReviews(page = 0, enabled = true) {
+export function useOwnerReviews(params = {}, enabled = true) {
+  const normalized = typeof params === 'number' ? { page: params, size: 10 } : { page: 0, size: 10, ...params }
   return useQuery({
-    queryKey: [...queryKeys.ownerReviews, page],
-    queryFn: () => reviewsApi.owner({ page, size: 10 }),
+    queryKey: [...queryKeys.ownerReviews, normalized],
+    queryFn: () => reviewsApi.owner(normalized),
     enabled,
   })
 }
@@ -82,8 +83,12 @@ export function useOwnerPaymentSettings(enabled = true) {
   })
 }
 
-export function useMyBookings(page = 0) {
-  return useQuery({ queryKey: [...queryKeys.myBookings, page], queryFn: () => bookingsApi.mine({ page, size: 10 }) })
+export function useMyBookings(page = 0, { size = 10, enabled = true } = {}) {
+  return useQuery({
+    queryKey: [...queryKeys.myBookings, page, size],
+    queryFn: () => bookingsApi.mine({ page, size }),
+    enabled,
+  })
 }
 
 export function useOwnerBookings(page = 0, enabled = true) {
@@ -146,6 +151,7 @@ export function useCreateReview(fieldId) {
       client.invalidateQueries({ queryKey: queryKeys.reviews(fieldId) }),
       client.invalidateQueries({ queryKey: queryKeys.ownerReviews }),
       client.invalidateQueries({ queryKey: queryKeys.myBookings }),
+      client.invalidateQueries({ queryKey: ['bookings', 'detail'] }),
       client.invalidateQueries({ queryKey: queryKeys.field(fieldId) }),
       client.invalidateQueries({ queryKey: ['fields'] }),
     ]),

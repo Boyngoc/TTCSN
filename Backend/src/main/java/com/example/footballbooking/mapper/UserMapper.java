@@ -20,6 +20,9 @@ public final class UserMapper {
                 user.getPhone(),
                 user.getRole(),
                 user.getStatus(),
+                user.isOwnerApproved(),
+                user.getOwnerVerificationNote(),
+                user.getOwnerVerificationSubmittedAt(),
                 user.getCreatedAt()
         );
     }

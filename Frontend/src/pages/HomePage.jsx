@@ -185,7 +185,7 @@ export default function HomePage() {
 
               {/* Mô tả: Chuyên biệt 100% cho bóng đá */}
               <p className="mt-5 max-w-2xl text-base font-medium leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
-                Hệ thống kết nối {totalFieldsCount} cụm sân bóng đá cỏ nhân tạo và sân tiêu chuẩn trên toàn quốc. Đặt lịch online nhanh chóng, ca 90 phút cố định, giữ chỗ 5 phút với VietQR đặt cọc tức thì.
+                Hệ thống kết nối {totalFieldsCount} cụm sân bóng đá cỏ nhân tạo và sân tiêu chuẩn trên toàn quốc. Đặt lịch online nhanh chóng, ca 90 phút cố định, giữ chỗ 5 phút, đặt cọc tức thì.
               </p>
 
               {/* 2 Nút hành động */}
@@ -225,7 +225,7 @@ export default function HomePage() {
             </div>
 
             {/* Thẻ tóm tắt quy trình nhanh bên phải trên Desktop */}
-            <div className="hidden lg:col-span-5 lg:block">
+            {/* <div className="hidden lg:col-span-5 lg:block">
               <div className="pitch-panel pitch-lines rounded-[2rem] p-7 text-white shadow-xl shadow-pitch-900/15">
                 <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-bold text-emerald-50">
                   <Clock size={14} /> Giữ chỗ 5 phút · Chống trùng lịch
@@ -263,7 +263,7 @@ export default function HomePage() {
                   </div>
                 </div>
               </div>
-            </div>
+            </div> */}
           </div>
         </div>
       </section>
@@ -375,8 +375,8 @@ export default function HomePage() {
                   type="button"
                   onClick={() => handleTypeSelect(type.id)}
                   className={`flex flex-col text-left rounded-2xl border p-5 transition-all cursor-pointer ${isSelected
-                      ? 'border-pitch-600 bg-pitch-50 shadow-md ring-2 ring-pitch-500/20 dark:bg-pitch-950/60 dark:border-pitch-500'
-                      : 'border-slate-200/90 bg-white hover:border-pitch-400 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
+                    ? 'border-pitch-600 bg-pitch-50 shadow-md ring-2 ring-pitch-500/20 dark:bg-pitch-950/60 dark:border-pitch-500'
+                    : 'border-slate-200/90 bg-white hover:border-pitch-400 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
                     }`}
                 >
                   <span className="text-base font-extrabold text-slate-900 dark:text-white">
@@ -558,9 +558,9 @@ export default function HomePage() {
 
               {/* Cột trái: Thông tin liên hệ */}
               <div className="lg:col-span-5">
-                <p className="eyebrow">HỢP TÁC & HỖ TRỢ</p>
+
                 <h2 className="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white leading-tight">
-                  Trở thành đối tác<br />hoặc cần hỗ trợ?
+                  Liên hệ hỗ trợ
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-3 leading-6">
                   Liên hệ với ban quản trị {settings.siteName || 'hệ thống'} để đưa cụm sân bóng của bạn lên hệ thống hoặc giải đáp bất kỳ thắc mắc nào về lịch đặt sân.

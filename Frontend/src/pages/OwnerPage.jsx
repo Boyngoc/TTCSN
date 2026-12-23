@@ -1,12 +1,93 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, CalendarCheck, Check, CheckCircle2, Plus, X } from 'lucide-react'
+import {
+  Building2,
+  CalendarCheck,
+  Check,
+  CheckCircle2,
+  Clock,
+  Eye,
+  Landmark,
+  Plus,
+  QrCode,
+  Star,
+  X,
+} from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { formatCountdown, getRemainingSeconds } from '../components/DepositQrModal.jsx'
 import PageHeading from '../components/PageHeading.jsx'
 import { EmptyState, ErrorMessage, Loading, Notice } from '../components/Feedback.jsx'
-import { useFieldTypes, useOwnerBookings, queryKeys } from '../hooks/useApi.js'
-import { bookingsApi, fieldsApi } from '../services/api/resources.js'
+import {
+  queryKeys,
+  useFieldTypes,
+  useOwnerBookings,
+  useOwnerPaymentSettings,
+  useOwnerReviews,
+  useVietQrBanks,
+} from '../hooks/useApi.js'
+import { bookingsApi, fieldsApi, paymentSettingsApi } from '../services/api/resources.js'
 import { getErrorMessage } from '../services/api/client.js'
 import { formatDate, formatPrice, statusLabel } from '../utils/format.js'
+
+function OwnerHoldBadge({ booking, onExpired }) {
+  const [remaining, setRemaining] = useState(() => getRemainingSeconds(booking.holdExpiresAt))
+
+  useEffect(() => {
+    const initial = getRemainingSeconds(booking.holdExpiresAt)
+    setRemaining(initial)
+    if (booking.status !== 'PENDING' || booking.depositConfirmed || !booking.holdExpiresAt) return
+    if (initial <= 0) {
+      onExpired?.()
+      return
+    }
+    const timer = setInterval(() => {
+      const next = getRemainingSeconds(booking.holdExpiresAt)
+      setRemaining(next)
+      if (next <= 0) {
+        clearInterval(timer)
+        onExpired?.()
+      }
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [booking.holdExpiresAt, booking.status, booking.depositConfirmed, onExpired])
+
+  if (booking.status !== 'PENDING') return null
+  if (booking.depositConfirmed) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+        <CheckCircle2 size={12} />
+        Khách đã xác nhận đặt cọc · Chờ duyệt
+      </span>
+    )
+  }
+  if (booking.holdExpiresAt && remaining <= 0) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-bold text-red-700 dark:bg-red-950/50 dark:text-red-300">
+        Hết hạn giữ chỗ 5 phút
+      </span>
+    )
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+      <Clock size={12} />
+      Đang giữ chỗ · Chưa xác nhận cọc ({formatCountdown(remaining)})
+    </span>
+  )
+}
+
+function buildPreviewQrUrl(bankCode, accountNumber, accountName) {
+  const cleanBank = (bankCode || '').trim().replace(/[^A-Za-z0-9]/g, '')
+  const cleanAcc = (accountNumber || '').trim().replace(/\s+/g, '')
+  if (!cleanBank || !cleanAcc) return null
+  const params = new URLSearchParams({
+    amount: '150000',
+    addInfo: 'DATCOC SAN DEMO',
+  })
+  if (accountName?.trim()) {
+    params.set('accountName', accountName.trim().toUpperCase())
+  }
+  return `https://img.vietqr.io/image/${cleanBank}-${cleanAcc}-compact2.png?${params.toString()}`
+}
 
 function FieldForm({ field, types, onClose, onSaved }) {
   const [form, setForm] = useState({
@@ -51,64 +132,260 @@ function FieldForm({ field, types, onClose, onSaved }) {
         <button
           type="button"
           onClick={onClose}
-          aria-label="Đóng"
-          className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
+          aria-label="Đóng biểu mẫu sân"
+          className="rounded-lg p-1 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white cursor-pointer"
         >
           <X size={19} />
         </button>
       </div>
       {save.isError && <div className="mb-4"><ErrorMessage message={getErrorMessage(save.error)} /></div>}
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="field-label">
+        <label className="field-label" htmlFor="field-name">
           Tên sân
-          <input className="input-control" required value={form.name} onChange={(e) => update('name', e.target.value)} />
+          <input id="field-name" name="name" className="input-control" required value={form.name} onChange={(e) => update('name', e.target.value)} />
         </label>
-        <label className="field-label">
+        <label className="field-label" htmlFor="field-type">
           Loại sân
-          <select className="input-control" required value={form.fieldTypeId} onChange={(e) => update('fieldTypeId', e.target.value)}>
+          <select id="field-type" name="fieldTypeId" className="input-control" required value={form.fieldTypeId} onChange={(e) => update('fieldTypeId', e.target.value)}>
             <option value="">Chọn loại sân</option>
             {types.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
           </select>
         </label>
-        <label className="field-label">
+        <label className="field-label" htmlFor="field-address">
           Địa chỉ
-          <input className="input-control" required value={form.address} onChange={(e) => update('address', e.target.value)} />
+          <input id="field-address" name="address" className="input-control" required value={form.address} onChange={(e) => update('address', e.target.value)} />
         </label>
-        <label className="field-label">
+        <label className="field-label" htmlFor="field-price">
           Giá thuê mỗi giờ (₫)
-          <input className="input-control" type="number" min="1" required value={form.pricePerHour} onChange={(e) => update('pricePerHour', e.target.value)} />
+          <input id="field-price" name="pricePerHour" className="input-control" type="number" min="1" required value={form.pricePerHour} onChange={(e) => update('pricePerHour', e.target.value)} />
         </label>
-        <label className="field-label">
+        <label className="field-label" htmlFor="field-phone">
           Số điện thoại sân (tùy chọn)
-          <input className="input-control" type="tel" placeholder="0901234567" value={form.phone} onChange={(e) => update('phone', e.target.value)} />
+          <input id="field-phone" name="phone" className="input-control" type="tel" placeholder="0901234567" value={form.phone} onChange={(e) => update('phone', e.target.value)} />
         </label>
-        <label className="field-label">
+        <label className="field-label" htmlFor="field-map">
           Link Google Maps (tùy chọn)
-          <input className="input-control" type="url" placeholder="https://maps.google.com/..." value={form.mapLink} onChange={(e) => update('mapLink', e.target.value)} />
+          <input id="field-map" name="mapLink" className="input-control" type="url" placeholder="https://maps.google.com/..." value={form.mapLink} onChange={(e) => update('mapLink', e.target.value)} />
         </label>
-        <label className="field-label sm:col-span-2">
+        <label className="field-label sm:col-span-2" htmlFor="field-desc">
           Mô tả
-          <textarea className="input-control min-h-20" value={form.description} onChange={(e) => update('description', e.target.value)} />
+          <textarea id="field-desc" name="description" className="input-control min-h-20" value={form.description} onChange={(e) => update('description', e.target.value)} />
         </label>
-        <label className="field-label sm:col-span-2">
+        <label className="field-label sm:col-span-2" htmlFor="field-image">
           Đường dẫn hình ảnh (tùy chọn)
-          <input className="input-control" type="url" value={form.imageUrl} onChange={(e) => update('imageUrl', e.target.value)} />
+          <input id="field-image" name="imageUrl" className="input-control" type="url" value={form.imageUrl} onChange={(e) => update('imageUrl', e.target.value)} />
         </label>
         {field && (
-          <label className="field-label">
+          <label className="field-label" htmlFor="field-status">
             Trạng thái
-            <select className="input-control" value={form.status} onChange={(e) => update('status', e.target.value)}>
+            <select id="field-status" name="status" className="input-control" value={form.status} onChange={(e) => update('status', e.target.value)}>
               <option value="ACTIVE">Đang hoạt động</option>
               <option value="INACTIVE">Tạm ngưng</option>
             </select>
           </label>
         )}
       </div>
-      <div className="mt-4 flex gap-2">
-        <button className="btn-primary" disabled={save.isPending}>{save.isPending ? 'Đang lưu...' : 'Lưu sân'}</button>
-        <button type="button" className="btn-secondary" onClick={onClose}>Đóng</button>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="submit" className="btn-primary cursor-pointer" disabled={save.isPending}>
+          {save.isPending ? 'Đang lưu...' : 'Lưu sân'}
+        </button>
+        <button type="button" className="btn-secondary cursor-pointer" onClick={onClose}>
+          Đóng
+        </button>
       </div>
     </form>
+  )
+}
+
+function PaymentSettingsTab({ onNotify, onError }) {
+  const queryClient = useQueryClient()
+  const settingsQuery = useOwnerPaymentSettings(true)
+  const banksQuery = useVietQrBanks(true)
+  const banks = banksQuery.data || []
+
+  const [form, setForm] = useState({
+    bankCode: '',
+    bankName: '',
+    bankAccountNumber: '',
+    bankAccountName: '',
+    depositPercent: 30,
+  })
+  const [qrPreviewError, setQrPreviewError] = useState(false)
+
+  useEffect(() => {
+    if (settingsQuery.data) {
+      setForm({
+        bankCode: settingsQuery.data.bankCode || '',
+        bankName: settingsQuery.data.bankName || '',
+        bankAccountNumber: settingsQuery.data.bankAccountNumber || '',
+        bankAccountName: settingsQuery.data.bankAccountName || '',
+        depositPercent: settingsQuery.data.depositPercent ?? 30,
+      })
+    }
+  }, [settingsQuery.data])
+
+  const saveSettings = useMutation({
+    mutationFn: paymentSettingsApi.updateOwner,
+    onSuccess: (updated) => {
+      queryClient.setQueryData(queryKeys.ownerPaymentSettings, updated)
+      onError('')
+      onNotify('Đã lưu cấu hình tài khoản ngân hàng VietQR thành công.')
+    },
+    onError: (err) => {
+      onNotify('')
+      onError(getErrorMessage(err, 'Không thể lưu cấu hình thanh toán.'))
+    },
+  })
+
+  if (settingsQuery.isLoading) return <Loading label="Đang tải cấu hình thanh toán..." />
+  if (settingsQuery.isError) {
+    return (
+      <ErrorMessage
+        message={getErrorMessage(settingsQuery.error, 'Không tải được cấu hình tài khoản ngân hàng.')}
+        onRetry={settingsQuery.refetch}
+      />
+    )
+  }
+
+  const previewUrl = buildPreviewQrUrl(form.bankCode, form.bankAccountNumber, form.bankAccountName)
+
+  const handleBankSelect = (code) => {
+    const matched = banks.find((b) => b.code === code)
+    setQrPreviewError(false)
+    setForm((prev) => ({
+      ...prev,
+      bankCode: code,
+      bankName: matched ? matched.shortName : prev.bankName,
+    }))
+  }
+
+  const handleSubmit = (event) => {
+    event.preventDefault()
+    saveSettings.mutate({
+      bankCode: form.bankCode,
+      bankName: form.bankName || form.bankCode,
+      bankAccountNumber: form.bankAccountNumber,
+      bankAccountName: form.bankAccountName,
+      depositPercent: Number(form.depositPercent),
+    })
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1.2fr_.8fr]">
+      <form
+        onSubmit={handleSubmit}
+        className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900"
+      >
+        <div className="mb-5">
+          <h2 className="text-lg font-black text-slate-900 dark:text-white">Tài khoản ngân hàng nhận đặt cọc (VietQR)</h2>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Khi người chơi đặt sân, hệ thống sẽ tự động sinh mã VietQR từ tài khoản dưới đây và giữ chỗ 5 phút để khách chuyển khoản đặt cọc.
+          </p>
+        </div>
+
+        <div className="space-y-4">
+          <label className="field-label" htmlFor="owner-bank-code">
+            Ngân hàng (VietQR)
+            <select
+              id="owner-bank-code"
+              name="bankCode"
+              className="input-control cursor-pointer"
+              required
+              value={form.bankCode}
+              onChange={(e) => handleBankSelect(e.target.value)}
+            >
+              <option value="">Chọn ngân hàng...</option>
+              {banks.map((bank) => (
+                <option key={bank.code} value={bank.code}>
+                  {bank.shortName} ({bank.code}) — {bank.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="field-label" htmlFor="owner-bank-account-number">
+              Số tài khoản
+              <input
+                id="owner-bank-account-number"
+                name="bankAccountNumber"
+                className="input-control"
+                required
+                placeholder="Ví dụ: 0901234567"
+                value={form.bankAccountNumber}
+                onChange={(e) => {
+                  setQrPreviewError(false)
+                  setForm((prev) => ({ ...prev, bankAccountNumber: e.target.value }))
+                }}
+              />
+            </label>
+
+            <label className="field-label" htmlFor="owner-deposit-percent">
+              Tỷ lệ đặt cọc (% tổng tiền)
+              <input
+                id="owner-deposit-percent"
+                name="depositPercent"
+                type="number"
+                min="10"
+                max="100"
+                required
+                className="input-control"
+                value={form.depositPercent}
+                onChange={(e) => setForm((prev) => ({ ...prev, depositPercent: e.target.value }))}
+              />
+            </label>
+          </div>
+
+          <label className="field-label" htmlFor="owner-bank-account-name">
+            Tên chủ tài khoản (viết hoa không dấu)
+            <input
+              id="owner-bank-account-name"
+              name="bankAccountName"
+              className="input-control uppercase"
+              required
+              placeholder="NGUYEN VAN A"
+              value={form.bankAccountName}
+              onChange={(e) => {
+                setQrPreviewError(false)
+                setForm((prev) => ({ ...prev, bankAccountName: e.target.value.toUpperCase() }))
+              }}
+            />
+          </label>
+
+          <button type="submit" disabled={saveSettings.isPending} className="btn-primary cursor-pointer">
+            <Landmark size={17} />
+            {saveSettings.isPending ? 'Đang lưu cấu hình...' : 'Lưu tài khoản nhận cọc'}
+          </button>
+        </div>
+      </form>
+
+      <aside className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-pitch-600 dark:text-pitch-400">
+          <QrCode size={15} />
+          Xem trước mã VietQR
+        </div>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Mẫu QR hiển thị cho người chơi khi đặt sân (ví dụ cọc 150.000 ₫).
+        </p>
+
+        <div className="mt-4 flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center dark:border-slate-700 dark:bg-slate-800/60">
+          {previewUrl && !qrPreviewError ? (
+            <div className="overflow-hidden rounded-2xl bg-white p-2 shadow-sm">
+              <img
+                src={previewUrl}
+                alt="Xem trước mã VietQR của chủ sân"
+                className="h-auto w-56 max-w-full object-contain"
+                onError={() => setQrPreviewError(true)}
+              />
+            </div>
+          ) : (
+            <div className="py-10 text-xs text-slate-500 dark:text-slate-400">
+              Chọn ngân hàng và nhập số tài khoản để xem trước mã VietQR.
+            </div>
+          )}
+        </div>
+      </aside>
+    </div>
   )
 }
 
@@ -118,105 +395,412 @@ export default function OwnerPage() {
   const [showForm, setShowForm] = useState(false)
   const [bookingsPage, setBookingsPage] = useState(0)
   const [fieldsPage, setFieldsPage] = useState(0)
+  const [reviewsPage, setReviewsPage] = useState(0)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const types = useFieldTypes()
   const bookings = useOwnerBookings(bookingsPage, tab === 'bookings')
+  const reviews = useOwnerReviews(reviewsPage, tab === 'reviews')
   const queryClient = useQueryClient()
-  const fields = useQuery({ queryKey: ['owner', 'fields', fieldsPage], queryFn: () => fieldsApi.owner({ page: fieldsPage, size: 10 }), enabled: tab === 'fields' })
-  const mutation = useMutation({ mutationFn: bookingsApi.confirm })
-  const reject = useMutation({ mutationFn: bookingsApi.reject })
-  const complete = useMutation({ mutationFn: bookingsApi.complete })
-  const deleteField = useMutation({ mutationFn: fieldsApi.remove, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['owner', 'fields'] }) })
+  const fields = useQuery({
+    queryKey: ['owner', 'fields', fieldsPage],
+    queryFn: () => fieldsApi.owner({ page: fieldsPage, size: 10 }),
+    enabled: tab === 'fields',
+  })
+
+  const invalidateBookingCaches = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.ownerBookings }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminBookings }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.statistics }),
+      queryClient.invalidateQueries({ queryKey: ['booked-slots'] }),
+    ])
+
+  const confirmMutation = useMutation({ mutationFn: bookingsApi.confirm })
+  const rejectMutation = useMutation({ mutationFn: bookingsApi.reject })
+  const completeMutation = useMutation({ mutationFn: bookingsApi.complete })
+  const deleteField = useMutation({
+    mutationFn: fieldsApi.remove,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['owner', 'fields'] })
+      queryClient.invalidateQueries({ queryKey: ['fields'] })
+    },
+  })
   const typesData = types.data || []
+
+  const switchTab = (nextTab) => {
+    setTab(nextTab)
+    setMessage('')
+    setError('')
+    setShowForm(false)
+    setEditing(null)
+  }
+
   const nav = (value, label, Icon) => (
     <button
-      onClick={() => setTab(value)}
+      type="button"
+      onClick={() => switchTab(value)}
       className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition cursor-pointer ${
         tab === value
           ? 'bg-pitch-600 text-white shadow-sm'
           : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
       }`}
     >
-      <Icon size={16} />{label}
+      <Icon size={16} />
+      {label}
     </button>
   )
+
   return (
     <div className="page-wrap">
-      <PageHeading eyebrow="Không gian chủ sân" title="Quản lý sân bóng" description="Quản lý sân của bạn và xử lý các yêu cầu đặt chỗ." />
-      <div className="mb-6 flex flex-wrap gap-2">{nav('fields', 'Sân của tôi', Building2)}{nav('bookings', 'Đơn đặt sân', CalendarCheck)}</div>
-      {message && <div className="mb-5"><Notice>{message}</Notice></div>}
-      {error && <div className="mb-5"><ErrorMessage message={error} /></div>}
+      <PageHeading
+        eyebrow="Không gian chủ sân"
+        title="Quản lý sân bóng"
+        description="Quản lý sân, duyệt đơn đặt cọc VietQR, xem đánh giá và cấu hình tài khoản ngân hàng của bạn."
+      />
+      <div className="mb-6 flex flex-wrap gap-2">
+        {nav('fields', 'Sân của tôi', Building2)}
+        {nav('bookings', 'Đơn đặt sân', CalendarCheck)}
+        {nav('reviews', 'Đánh giá sân', Star)}
+        {nav('payment', 'Cài đặt thanh toán', Landmark)}
+      </div>
+
+      {message && (
+        <div className="mb-5">
+          <Notice>{message}</Notice>
+        </div>
+      )}
+      {error && (
+        <div className="mb-5">
+          <ErrorMessage message={error} />
+        </div>
+      )}
+
       {tab === 'fields' && (
         <>
-          <div className="mb-4 flex justify-end"><button className="btn-primary" onClick={() => { setEditing(null); setShowForm(true) }}><Plus size={17} />Thêm sân</button></div>
-          {(showForm || editing) && types.isError && <div className="mb-4"><ErrorMessage message={getErrorMessage(types.error, 'Không tải được danh sách loại sân.')} onRetry={types.refetch} /></div>}
-          {(showForm || editing) && <FieldForm key={editing?.id ?? 'new'} field={editing} types={typesData.filter((item) => item.status === 'ACTIVE' || item.id === editing?.fieldType?.id)} onClose={() => { setShowForm(false); setEditing(null) }} onSaved={() => { setShowForm(false); setEditing(null); queryClient.invalidateQueries({ queryKey: ['owner', 'fields'] }); setMessage('Đã lưu thông tin sân.') }} />}
-          {fields.isLoading ? <Loading /> : fields.isError ? <ErrorMessage message={getErrorMessage(fields.error, 'Không tải được danh sách sân.')} onRetry={fields.refetch} /> : fields.data?.content?.length ? (
+          <div className="mb-4 flex justify-end">
+            <button
+              type="button"
+              className="btn-primary cursor-pointer"
+              onClick={() => {
+                setError('')
+                setMessage('')
+                setEditing(null)
+                setShowForm(true)
+              }}
+            >
+              <Plus size={17} />
+              Thêm sân
+            </button>
+          </div>
+          {(showForm || editing) && types.isError && (
+            <div className="mb-4">
+              <ErrorMessage message={getErrorMessage(types.error, 'Không tải được danh sách loại sân.')} onRetry={types.refetch} />
+            </div>
+          )}
+          {(showForm || editing) && (
+            <FieldForm
+              key={editing?.id ?? 'new'}
+              field={editing}
+              types={typesData.filter((item) => item.status === 'ACTIVE' || item.id === editing?.fieldType?.id)}
+              onClose={() => {
+                setShowForm(false)
+                setEditing(null)
+              }}
+              onSaved={() => {
+                setShowForm(false)
+                setEditing(null)
+                setError('')
+                queryClient.invalidateQueries({ queryKey: ['owner', 'fields'] })
+                queryClient.invalidateQueries({ queryKey: ['fields'] })
+                setMessage('Đã lưu thông tin sân.')
+              }}
+            />
+          )}
+          {fields.isLoading ? (
+            <Loading />
+          ) : fields.isError ? (
+            <ErrorMessage message={getErrorMessage(fields.error, 'Không tải được danh sách sân.')} onRetry={fields.refetch} />
+          ) : fields.data?.content?.length ? (
             <>
               <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                 {fields.data.content.map((field) => (
-                  <article key={field.id} className="flex flex-col gap-4 border-b border-slate-100 dark:border-slate-800 p-5 last:border-0 sm:flex-row sm:items-center sm:justify-between">
+                  <article
+                    key={field.id}
+                    className="flex flex-col gap-4 border-b border-slate-100 p-5 last:border-0 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between"
+                  >
                     <div>
                       <h3 className="font-extrabold text-slate-900 dark:text-white">{field.name}</h3>
-                      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{field.address} · {formatPrice(field.pricePerHour)}/giờ · {field.fieldType?.name}</p>
-                      <span className="mt-2 inline-block text-xs font-bold text-pitch-600 dark:text-pitch-400">{statusLabel(field.status)}</span>
+                      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                        {field.address} · {formatPrice(field.pricePerHour)}/giờ · {field.fieldType?.name}
+                      </p>
+                      <span className="mt-2 inline-block text-xs font-bold text-pitch-600 dark:text-pitch-400">
+                        {statusLabel(field.status)}
+                      </span>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <button className="btn-secondary" onClick={() => { setEditing(field); setShowForm(false) }}>Chỉnh sửa</button>
-                      <button className="btn-danger" disabled={deleteField.isPending} onClick={() => { if (window.confirm(`Xóa sân "${field.name}"? Nếu sân có booking, backend sẽ từ chối.`)) deleteField.mutate(field.id, { onSuccess: () => setMessage('Đã xóa sân.'), onError: (reason) => setError(getErrorMessage(reason)) }) }}>Xóa sân</button>
+                      <button
+                        type="button"
+                        className="btn-secondary cursor-pointer"
+                        onClick={() => {
+                          setError('')
+                          setMessage('')
+                          setEditing(field)
+                          setShowForm(false)
+                        }}
+                      >
+                        Chỉnh sửa
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-danger cursor-pointer"
+                        disabled={deleteField.isPending}
+                        onClick={() => {
+                          if (window.confirm(`Xóa sân "${field.name}"? Nếu sân đã có lịch đặt, hệ thống sẽ từ chối.`)) {
+                            setError('')
+                            setMessage('')
+                            deleteField.mutate(field.id, {
+                              onSuccess: () => setMessage('Đã xóa sân.'),
+                              onError: (reason) => setError(getErrorMessage(reason)),
+                            })
+                          }
+                        }}
+                      >
+                        Xóa sân
+                      </button>
                     </div>
                   </article>
                 ))}
               </div>
               {fields.data.totalPages > 1 && (
                 <div className="mt-6 flex items-center justify-center gap-3">
-                  <button className="btn-secondary" disabled={fieldsPage === 0} onClick={() => setFieldsPage((current) => current - 1)}>Trang trước</button>
-                  <span className="text-sm text-slate-500 dark:text-slate-400">Trang {fields.data.page + 1} / {fields.data.totalPages}</span>
-                  <button className="btn-secondary" disabled={fieldsPage + 1 >= fields.data.totalPages} onClick={() => setFieldsPage((current) => current + 1)}>Trang sau</button>
+                  <button
+                    type="button"
+                    className="btn-secondary cursor-pointer"
+                    disabled={fieldsPage === 0}
+                    onClick={() => setFieldsPage((current) => current - 1)}
+                  >
+                    Trang trước
+                  </button>
+                  <span className="text-sm text-slate-500 dark:text-slate-400">
+                    Trang {fields.data.page + 1} / {fields.data.totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-secondary cursor-pointer"
+                    disabled={fieldsPage + 1 >= fields.data.totalPages}
+                    onClick={() => setFieldsPage((current) => current + 1)}
+                  >
+                    Trang sau
+                  </button>
                 </div>
               )}
             </>
-          ) : <EmptyState title="Bạn chưa có sân nào">Thêm sân để bắt đầu quản lý lịch đặt.</EmptyState>}
-          {deleteField.isError && <div className="mt-4"><ErrorMessage message={getErrorMessage(deleteField.error)} /></div>}
-        </>
-      )}
-      {tab === 'bookings' && (bookings.isLoading ? <Loading /> : bookings.isError ? <ErrorMessage message={getErrorMessage(bookings.error)} onRetry={bookings.refetch} /> : bookings.data?.content?.length ? (
-        <>
-          <div className="space-y-4">
-            {bookings.data.content.map((booking) => (
-              <article key={booking.id} className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex flex-col justify-between gap-3 sm:flex-row">
-                  <div>
-                    <span className="text-xs font-bold text-slate-400">ĐƠN #{booking.id} · {statusLabel(booking.status)}</span>
-                    <h3 className="mt-2 text-lg font-black text-slate-900 dark:text-white">{booking.fieldName}</h3>
-                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{booking.userFullName} · {formatDate(booking.bookingDate)} · {booking.startTime}–{booking.endTime}</p>
-                  </div>
-                  <p className="font-black text-pitch-600 dark:text-pitch-400">{formatPrice(booking.totalPrice)}</p>
-                </div>
-                {booking.status === 'PENDING' && (
-                  <div className="mt-4 flex gap-2 border-t border-slate-100 dark:border-slate-800 pt-4">
-                    <button className="btn-primary" disabled={mutation.isPending} onClick={() => mutation.mutate(booking.id, { onSuccess: () => { queryClient.invalidateQueries({ queryKey: queryKeys.ownerBookings }); setMessage(`Đã xác nhận đơn #${booking.id}.`) }, onError: (reason) => setError(getErrorMessage(reason)) })}><Check size={16} />Xác nhận</button>
-                    <button className="btn-danger" disabled={reject.isPending} onClick={() => { if (window.confirm('Bạn có chắc muốn từ chối đơn đặt này?')) reject.mutate(booking.id, { onSuccess: () => { queryClient.invalidateQueries({ queryKey: queryKeys.ownerBookings }); setMessage(`Đã từ chối đơn #${booking.id}.`) }, onError: (reason) => setError(getErrorMessage(reason)) }) }}><X size={16} />Từ chối</button>
-                  </div>
-                )}
-                {booking.status === 'CONFIRMED' && (
-                  <div className="mt-4 flex gap-2 border-t border-slate-100 dark:border-slate-800 pt-4">
-                    <button className="btn-primary" disabled={complete.isPending} onClick={() => complete.mutate(booking.id, { onSuccess: () => { queryClient.invalidateQueries({ queryKey: queryKeys.ownerBookings }); setMessage(`Đã đánh dấu hoàn thành đơn #${booking.id}.`) }, onError: (reason) => setError(getErrorMessage(reason)) })}><CheckCircle2 size={16} />Đánh dấu hoàn thành</button>
-                  </div>
-                )}
-              </article>
-            ))}
-          </div>
-          {bookings.data.totalPages > 1 && (
-            <div className="mt-7 flex items-center justify-center gap-3">
-              <button className="btn-secondary" disabled={bookingsPage === 0} onClick={() => setBookingsPage((current) => current - 1)}>Trang trước</button>
-              <span className="text-sm text-slate-500 dark:text-slate-400">Trang {bookings.data.page + 1} / {bookings.data.totalPages}</span>
-              <button className="btn-secondary" disabled={bookingsPage + 1 >= bookings.data.totalPages} onClick={() => setBookingsPage((current) => current + 1)}>Trang sau</button>
-            </div>
+          ) : (
+            <EmptyState title="Bạn chưa có sân nào">Thêm sân để bắt đầu quản lý lịch đặt.</EmptyState>
           )}
         </>
-      ) : <EmptyState title="Chưa có yêu cầu đặt sân" />)}
+      )}
+
+      {tab === 'bookings' &&
+        (bookings.isLoading ? (
+          <Loading />
+        ) : bookings.isError ? (
+          <ErrorMessage message={getErrorMessage(bookings.error)} onRetry={bookings.refetch} />
+        ) : bookings.data?.content?.length ? (
+          <>
+            <div className="space-y-4">
+              {bookings.data.content.map((booking) => (
+                <article
+                  key={booking.id}
+                  className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold text-slate-400">
+                          ĐƠN #{booking.id} · {statusLabel(booking.status)}
+                        </span>
+                        <OwnerHoldBadge booking={booking} onExpired={() => invalidateBookingCaches()} />
+                      </div>
+                      <h3 className="mt-2 text-lg font-black text-slate-900 dark:text-white">{booking.fieldName}</h3>
+                      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                        {booking.userFullName} · {formatDate(booking.bookingDate)} · {booking.startTime}–{booking.endTime}
+                      </p>
+                      {booking.depositAmount != null && (
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          Tiền cọc: <strong className="text-slate-700 dark:text-slate-200">{formatPrice(booking.depositAmount)}</strong> · Nội dung CK:{' '}
+                          <code className="rounded bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                            {booking.depositInfo?.transferContent || `DATCOC SAN ${booking.id}`}
+                          </code>
+                        </p>
+                      )}
+                    </div>
+                    <p className="font-black text-pitch-600 dark:text-pitch-400">{formatPrice(booking.totalPrice)}</p>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+                    <Link to={`/luot-dat/${booking.id}`} className="btn-secondary">
+                      <Eye size={16} />
+                      Chi tiết
+                    </Link>
+                    {booking.status === 'PENDING' && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn-primary cursor-pointer"
+                          disabled={confirmMutation.isPending}
+                          onClick={() => {
+                            setError('')
+                            setMessage('')
+                            confirmMutation.mutate(booking.id, {
+                              onSuccess: () => {
+                                invalidateBookingCaches()
+                                setMessage(`Đã xác nhận đơn #${booking.id}.`)
+                              },
+                              onError: (reason) => setError(getErrorMessage(reason)),
+                            })
+                          }}
+                        >
+                          <Check size={16} />
+                          Xác nhận
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-danger cursor-pointer"
+                          disabled={rejectMutation.isPending}
+                          onClick={() => {
+                            if (window.confirm('Bạn có chắc muốn từ chối đơn đặt này?')) {
+                              setError('')
+                              setMessage('')
+                              rejectMutation.mutate(booking.id, {
+                                onSuccess: () => {
+                                  invalidateBookingCaches()
+                                  setMessage(`Đã từ chối đơn #${booking.id}.`)
+                                },
+                                onError: (reason) => setError(getErrorMessage(reason)),
+                              })
+                            }
+                          }}
+                        >
+                          <X size={16} />
+                          Từ chối
+                        </button>
+                      </>
+                    )}
+                    {booking.status === 'CONFIRMED' && (
+                      <button
+                        type="button"
+                        className="btn-primary cursor-pointer"
+                        disabled={completeMutation.isPending}
+                        onClick={() => {
+                          setError('')
+                          setMessage('')
+                          completeMutation.mutate(booking.id, {
+                            onSuccess: () => {
+                              invalidateBookingCaches()
+                              setMessage(`Đã đánh dấu hoàn thành đơn #${booking.id}.`)
+                            },
+                            onError: (reason) => setError(getErrorMessage(reason)),
+                          })
+                        }}
+                      >
+                        <CheckCircle2 size={16} />
+                        Đánh dấu hoàn thành
+                      </button>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+            {bookings.data.totalPages > 1 && (
+              <div className="mt-7 flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  className="btn-secondary cursor-pointer"
+                  disabled={bookingsPage === 0}
+                  onClick={() => setBookingsPage((current) => current - 1)}
+                >
+                  Trang trước
+                </button>
+                <span className="text-sm text-slate-500 dark:text-slate-400">
+                  Trang {bookings.data.page + 1} / {bookings.data.totalPages}
+                </span>
+                <button
+                  type="button"
+                  className="btn-secondary cursor-pointer"
+                  disabled={bookingsPage + 1 >= bookings.data.totalPages}
+                  onClick={() => setBookingsPage((current) => current + 1)}
+                >
+                  Trang sau
+                </button>
+              </div>
+            )}
+          </>
+        ) : (
+          <EmptyState title="Chưa có yêu cầu đặt sân" />
+        ))}
+
+      {tab === 'reviews' &&
+        (reviews.isLoading ? (
+          <Loading />
+        ) : reviews.isError ? (
+          <ErrorMessage message={getErrorMessage(reviews.error)} onRetry={reviews.refetch} />
+        ) : reviews.data?.content?.length ? (
+          <>
+            <div className="space-y-3">
+              {reviews.data.content.map((review) => (
+                <article
+                  key={review.id}
+                  className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-extrabold text-slate-900 dark:text-white">{review.fieldName}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {review.userFullName} · {formatDate(review.createdAt?.slice(0, 10))}
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
+                      <Star size={14} fill="currentColor" />
+                      {review.rating}/5
+                    </span>
+                  </div>
+                  {review.comment && (
+                    <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">{review.comment}</p>
+                  )}
+                </article>
+              ))}
+            </div>
+            {reviews.data.totalPages > 1 && (
+              <div className="mt-7 flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  className="btn-secondary cursor-pointer"
+                  disabled={reviewsPage === 0}
+                  onClick={() => setReviewsPage((current) => current - 1)}
+                >
+                  Trang trước
+                </button>
+                <span className="text-sm text-slate-500 dark:text-slate-400">
+                  Trang {reviews.data.page + 1} / {reviews.data.totalPages}
+                </span>
+                <button
+                  type="button"
+                  className="btn-secondary cursor-pointer"
+                  disabled={reviewsPage + 1 >= reviews.data.totalPages}
+                  onClick={() => setReviewsPage((current) => current + 1)}
+                >
+                  Trang sau
+                </button>
+              </div>
+            )}
+          </>
+        ) : (
+          <EmptyState title="Chưa có đánh giá nào cho sân của bạn" />
+        ))}
+
+      {tab === 'payment' && <PaymentSettingsTab onNotify={setMessage} onError={setError} />}
     </div>
   )
 }

@@ -3,11 +3,14 @@ package com.example.footballbooking.service;
 import com.example.footballbooking.dto.auth.LoginRequest;
 import com.example.footballbooking.dto.auth.LoginResponse;
 import com.example.footballbooking.dto.auth.RegisterRequest;
+import com.example.footballbooking.entity.EmailOtp;
 import com.example.footballbooking.entity.User;
 import com.example.footballbooking.enums.Role;
 import com.example.footballbooking.enums.UserStatus;
+import com.example.footballbooking.exception.BadRequestException;
 import com.example.footballbooking.exception.ConflictException;
 import com.example.footballbooking.exception.UnauthorizedException;
+import com.example.footballbooking.repository.EmailOtpRepository;
 import com.example.footballbooking.repository.UserRepository;
 import com.example.footballbooking.security.JwtService;
 import com.example.footballbooking.service.impl.AuthServiceImpl;
@@ -22,6 +25,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,7 +35,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Unit test cho nghiệp vụ xác thực (đăng ký/đăng nhập).
+ * Unit test cho nghiệp vụ xác thực (OTP Gmail, đăng ký, đăng nhập).
  */
 @ExtendWith(MockitoExtension.class)
 class AuthServiceImplTest {
@@ -39,39 +43,82 @@ class AuthServiceImplTest {
     @Mock
     private UserRepository userRepository;
     @Mock
+    private EmailOtpRepository emailOtpRepository;
+    @Mock
     private PasswordEncoder passwordEncoder;
     @Mock
     private AuthenticationManager authenticationManager;
     @Mock
     private JwtService jwtService;
+    @Mock
+    private EmailNotificationService emailNotificationService;
 
     @InjectMocks
     private AuthServiceImpl authService;
+
+    private EmailOtp validOtp(String email, String code) {
+        EmailOtp otp = new EmailOtp();
+        otp.setEmail(email);
+        otp.setOtpCode(code);
+        otp.setExpiresAt(LocalDateTime.now().plusMinutes(15));
+        otp.setUsed(false);
+        otp.setAttempts(0);
+        return otp;
+    }
 
     @Test
     @DisplayName("Đăng ký trùng email → 409 CONFLICT")
     void register_duplicateEmail_throwsConflict() {
         when(userRepository.existsByEmail("a@gmail.com")).thenReturn(true);
-        RegisterRequest request = new RegisterRequest("A", "a@gmail.com", "123456", "0901234567");
+        RegisterRequest request = new RegisterRequest("A", "a@gmail.com", "123456", "0901234567", "654321");
         assertThatThrownBy(() -> authService.register(request))
                 .isInstanceOf(ConflictException.class);
     }
 
     @Test
-    @DisplayName("Đăng ký thành công: mật khẩu được mã hóa, vai trò USER, trạng thái ACTIVE")
-    void register_success_encodesPasswordAndDefaults() {
+    @DisplayName("Đăng ký với mã OTP 6 số hợp lệ: mật khẩu được mã hóa, OTP bị đánh dấu đã dùng")
+    void register_success_encodesPasswordAndConsumesOtp() {
+        EmailOtp otp = validOtp("a@gmail.com", "654321");
         when(userRepository.existsByEmail("a@gmail.com")).thenReturn(false);
+        when(emailOtpRepository.findTopByEmailOrderByCreatedAtDesc("a@gmail.com")).thenReturn(Optional.of(otp));
         when(passwordEncoder.encode("123456")).thenReturn("HASHED");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        authService.register(new RegisterRequest("A", "a@gmail.com", "123456", "0901234567"));
+        authService.register(new RegisterRequest("A", "a@gmail.com", "123456", "0901234567", "654321"));
 
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(captor.capture());
         User saved = captor.getValue();
-        assertThat(saved.getPassword()).isEqualTo("HASHED");        // không lưu plaintext
+        assertThat(saved.getPassword()).isEqualTo("HASHED");
         assertThat(saved.getRole()).isEqualTo(Role.USER);
         assertThat(saved.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(otp.isUsed()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Đăng ký sai mã OTP → 400 BAD REQUEST và tăng số lần thử sai")
+    void register_wrongOtp_throwsBadRequest() {
+        EmailOtp otp = validOtp("a@gmail.com", "654321");
+        when(userRepository.existsByEmail("a@gmail.com")).thenReturn(false);
+        when(emailOtpRepository.findTopByEmailOrderByCreatedAtDesc("a@gmail.com")).thenReturn(Optional.of(otp));
+
+        RegisterRequest request = new RegisterRequest("A", "a@gmail.com", "123456", "0901234567", "000000");
+        assertThatThrownBy(() -> authService.register(request))
+                .isInstanceOf(BadRequestException.class);
+        assertThat(otp.getAttempts()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Đăng ký với mã OTP đã hết hạn 15 phút → 400 BAD REQUEST")
+    void register_expiredOtp_throwsBadRequest() {
+        EmailOtp otp = validOtp("a@gmail.com", "654321");
+        otp.setExpiresAt(LocalDateTime.now().minusMinutes(1));
+        when(userRepository.existsByEmail("a@gmail.com")).thenReturn(false);
+        when(emailOtpRepository.findTopByEmailOrderByCreatedAtDesc("a@gmail.com")).thenReturn(Optional.of(otp));
+
+        RegisterRequest request = new RegisterRequest("A", "a@gmail.com", "123456", "0901234567", "654321");
+        assertThatThrownBy(() -> authService.register(request))
+                .isInstanceOf(BadRequestException.class);
     }
 
     @Test

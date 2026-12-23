@@ -7,6 +7,7 @@ import com.example.footballbooking.dto.review.ReviewResponse;
 import com.example.footballbooking.security.SecurityUtils;
 import com.example.footballbooking.service.ReviewService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.PageRequest;
@@ -34,11 +35,26 @@ public class ReviewController {
     }
 
     @PostMapping("/api/reviews")
+    @SecurityRequirement(name = "bearerAuth")
     @Operation(summary = "Tạo đánh giá (chỉ người có lượt đặt hợp lệ)")
     public ResponseEntity<ApiResponse<ReviewResponse>> create(@Valid @RequestBody CreateReviewRequest request) {
         ReviewResponse created = reviewService.create(SecurityUtils.getCurrentUserId(), request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.created("Đánh giá thành công", created));
+    }
+
+    @GetMapping("/api/owner/reviews")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Danh sách đánh giá trên các sân của chủ sân hiện tại")
+    public ResponseEntity<ApiResponse<PageResponse<ReviewResponse>>> ownerReviews(
+            @RequestParam(required = false) Long fieldId,
+            @RequestParam(required = false) Integer rating,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        PageResponse<ReviewResponse> result = reviewService.getOwnerReviews(
+                SecurityUtils.getCurrentUserId(), fieldId, rating, pageable);
+        return ResponseEntity.ok(ApiResponse.success(result));
     }
 
     @GetMapping("/api/fields/{id}/reviews")

@@ -29,6 +29,12 @@ public interface BookingService {
     /** Người dùng tự hủy booking của mình. */
     BookingResponse cancel(Long userId, Long bookingId);
 
+    /** Người dùng xác nhận đã chuyển khoản đặt cọc trong thời hạn giữ chỗ 5 phút. */
+    BookingResponse confirmDeposit(Long userId, Long bookingId);
+
+    /** Tự động hủy các đơn quá hạn 5 phút chưa xác nhận đặt cọc. */
+    int expireOverdueBookings();
+
     /** Chủ sân xác nhận booking. */
     BookingResponse confirm(Long ownerId, Long bookingId);
 

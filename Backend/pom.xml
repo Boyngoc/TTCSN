@@ -50,6 +50,12 @@
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
 
+        <!-- Spring Mail: gửi email thông báo qua SMTP Gmail -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- JWT (jjwt): tạo và xác thực JSON Web Token cho cơ chế stateless -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>

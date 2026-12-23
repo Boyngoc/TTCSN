@@ -49,6 +49,22 @@ public class User {
     @Column(nullable = false)
     private UserStatus status;
 
+    // Cấu hình tài khoản ngân hàng nhận đặt cọc VietQR (dùng cho tài khoản chủ sân OWNER)
+    @Column(name = "bank_code", length = 30)
+    private String bankCode;
+
+    @Column(name = "bank_name", length = 150)
+    private String bankName;
+
+    @Column(name = "bank_account_number", length = 50)
+    private String bankAccountNumber;
+
+    @Column(name = "bank_account_name", length = 150)
+    private String bankAccountName;
+
+    @Column(name = "deposit_percent")
+    private Integer depositPercent;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
@@ -119,5 +135,51 @@ public class User {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public String getBankCode() {
+        return bankCode;
+    }
+
+    public void setBankCode(String bankCode) {
+        this.bankCode = bankCode;
+    }
+
+    public String getBankName() {
+        return bankName;
+    }
+
+    public void setBankName(String bankName) {
+        this.bankName = bankName;
+    }
+
+    public String getBankAccountNumber() {
+        return bankAccountNumber;
+    }
+
+    public void setBankAccountNumber(String bankAccountNumber) {
+        this.bankAccountNumber = bankAccountNumber;
+    }
+
+    public String getBankAccountName() {
+        return bankAccountName;
+    }
+
+    public void setBankAccountName(String bankAccountName) {
+        this.bankAccountName = bankAccountName;
+    }
+
+    public Integer getDepositPercent() {
+        return depositPercent;
+    }
+
+    public void setDepositPercent(Integer depositPercent) {
+        this.depositPercent = depositPercent;
+    }
+
+    public boolean hasBankSettingsConfigured() {
+        return bankCode != null && !bankCode.isBlank()
+                && bankAccountNumber != null && !bankAccountNumber.isBlank()
+                && bankAccountName != null && !bankAccountName.isBlank();
     }
 }

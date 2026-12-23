@@ -1,6 +1,7 @@
 package com.example.footballbooking.service;
 
 import com.example.footballbooking.dto.PageResponse;
+import com.example.footballbooking.dto.admin.ContactMessageResponse;
 import com.example.footballbooking.dto.booking.BookingResponse;
 import com.example.footballbooking.dto.field.FieldResponse;
 import com.example.footballbooking.dto.user.UserResponse;
@@ -24,6 +25,9 @@ public interface AdminService {
 
     /** Danh sách toàn bộ lượt đặt. */
     PageResponse<BookingResponse> getBookings(Pageable pageable);
+
+    /** Danh sách yêu cầu liên hệ / đăng ký đối tác gửi từ trang chủ. */
+    PageResponse<ContactMessageResponse> getContactMessages(Pageable pageable);
 
     /** Cập nhật trạng thái tài khoản người dùng. */
     UserResponse updateUserStatus(Long userId, UserStatus status);

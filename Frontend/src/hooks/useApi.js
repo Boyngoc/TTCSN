@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { adminApi, bookingsApi, fieldsApi, reviewsApi, usersApi } from '../services/api/resources.js'
+import { bookingsApi, fieldsApi, paymentSettingsApi, reviewsApi, usersApi } from '../services/api/resources.js'
 
 export const queryKeys = {
   fields: (params) => ['fields', params],
@@ -8,6 +8,9 @@ export const queryKeys = {
   fieldTypes: ['field-types'],
   fieldFilterOptions: ['field-filter-options'],
   reviews: (id) => ['reviews', id],
+  ownerReviews: ['reviews', 'owner'],
+  vietqrBanks: ['vietqr', 'banks'],
+  ownerPaymentSettings: ['owner', 'payment-settings'],
   myBookings: ['bookings', 'mine'],
   booking: (id) => ['bookings', 'detail', id],
   ownerBookings: ['bookings', 'owner'],
@@ -17,6 +20,9 @@ export const queryKeys = {
   adminOwners: ['admin', 'owners'],
   adminFields: ['admin', 'fields'],
   adminBookings: ['admin', 'bookings'],
+  adminContacts: ['admin', 'contacts'],
+  adminSmtpSettings: ['admin', 'smtp-settings'],
+  siteSettings: ['site-settings'],
 }
 
 export function useFields(params = {}) {
@@ -51,6 +57,31 @@ export function useReviews(id) {
   return useQuery({ queryKey: queryKeys.reviews(id), queryFn: () => reviewsApi.field(id), enabled: Boolean(id) })
 }
 
+export function useOwnerReviews(page = 0, enabled = true) {
+  return useQuery({
+    queryKey: [...queryKeys.ownerReviews, page],
+    queryFn: () => reviewsApi.owner({ page, size: 10 }),
+    enabled,
+  })
+}
+
+export function useVietQrBanks(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.vietqrBanks,
+    queryFn: paymentSettingsApi.banks,
+    enabled,
+    staleTime: 1000 * 60 * 60,
+  })
+}
+
+export function useOwnerPaymentSettings(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.ownerPaymentSettings,
+    queryFn: paymentSettingsApi.getOwner,
+    enabled,
+  })
+}
+
 export function useMyBookings(page = 0) {
   return useQuery({ queryKey: [...queryKeys.myBookings, page], queryFn: () => bookingsApi.mine({ page, size: 10 }) })
 }
@@ -76,6 +107,20 @@ export function useCreateBooking() {
   })
 }
 
+export function useConfirmDeposit() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: bookingsApi.confirmDeposit,
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: queryKeys.myBookings }),
+      client.invalidateQueries({ queryKey: ['bookings', 'detail'] }),
+      client.invalidateQueries({ queryKey: queryKeys.ownerBookings }),
+      client.invalidateQueries({ queryKey: queryKeys.adminBookings }),
+      client.invalidateQueries({ queryKey: ['booked-slots'] }),
+    ]),
+  })
+}
+
 export function useBookingAction(action) {
   const client = useQueryClient()
   return useMutation({
@@ -85,6 +130,7 @@ export function useBookingAction(action) {
       client.invalidateQueries({ queryKey: ['bookings', 'detail'] }),
       client.invalidateQueries({ queryKey: queryKeys.ownerBookings }),
       client.invalidateQueries({ queryKey: queryKeys.adminBookings }),
+      client.invalidateQueries({ queryKey: queryKeys.statistics }),
       client.invalidateQueries({ queryKey: ['fields'] }),
       client.invalidateQueries({ queryKey: ['field'] }),
       client.invalidateQueries({ queryKey: ['booked-slots'] }),
@@ -98,6 +144,7 @@ export function useCreateReview(fieldId) {
     mutationFn: reviewsApi.create,
     onSuccess: () => Promise.all([
       client.invalidateQueries({ queryKey: queryKeys.reviews(fieldId) }),
+      client.invalidateQueries({ queryKey: queryKeys.ownerReviews }),
       client.invalidateQueries({ queryKey: queryKeys.myBookings }),
       client.invalidateQueries({ queryKey: queryKeys.field(fieldId) }),
       client.invalidateQueries({ queryKey: ['fields'] }),

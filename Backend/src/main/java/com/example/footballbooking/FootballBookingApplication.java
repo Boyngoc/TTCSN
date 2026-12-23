@@ -2,6 +2,8 @@ package com.example.footballbooking;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Điểm khởi động (entry point) của ứng dụng Spring Boot.
@@ -10,6 +12,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * Spring Boot duy nhất, chưa tách Microservices theo đúng định hướng học phần.</p>
  */
 @SpringBootApplication
+@EnableScheduling
+@EnableAsync
 public class FootballBookingApplication {
 
     public static void main(String[] args) {

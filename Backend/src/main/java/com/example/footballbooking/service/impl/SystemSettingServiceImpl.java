@@ -14,7 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Hiện thực nghiệp vụ cài đặt hệ thống lưu trong bảng {@code system_settings}.
+ * Hiện thực nghiệp vụ cài đặt website lưu trong bảng {@code system_settings} (khóa {@code site_settings}).
  */
 @Service
 public class SystemSettingServiceImpl implements SystemSettingService {
@@ -53,7 +53,7 @@ public class SystemSettingServiceImpl implements SystemSettingService {
     @Override
     @Transactional
     public Map<String, Object> updateSiteSettings(Map<String, Object> settings) {
-        Map<String, Object> current = new LinkedHashMap<>(getDefaultSiteSettings());
+        Map<String, Object> current = new LinkedHashMap<>(getSiteSettings());
         if (settings != null) {
             current.putAll(settings);
         }
@@ -76,28 +76,40 @@ public class SystemSettingServiceImpl implements SystemSettingService {
     @Override
     @Transactional
     public Map<String, Object> resetSiteSettings() {
-        systemSettingRepository.deleteById(SITE_SETTINGS_KEY);
-        log.info("Đã xóa cấu hình tùy chỉnh site_settings trong DB và trả về mặc định.");
-        return getDefaultSiteSettings();
+        Map<String, Object> defaults = getDefaultSiteSettings();
+        try {
+            String json = objectMapper.writeValueAsString(defaults);
+            SystemSetting entity = systemSettingRepository.findById(SITE_SETTINGS_KEY)
+                    .orElseGet(() -> new SystemSetting(SITE_SETTINGS_KEY, json));
+            entity.setSettingValue(json);
+            systemSettingRepository.save(entity);
+            log.info("Đã khôi phục cấu hình mặc định site_settings trong MySQL.");
+        } catch (Exception e) {
+            log.error("Lỗi khi khôi phục site_settings: {}", e.getMessage(), e);
+            throw new RuntimeException("Không thể khôi phục cấu hình mặc định: " + e.getMessage());
+        }
+        return defaults;
     }
 
     private Map<String, Object> getDefaultSiteSettings() {
         Map<String, Object> defaults = new LinkedHashMap<>();
-        defaults.put("siteName", "SANBONG");
-        defaults.put("siteBadge", "PRO");
-        defaults.put("siteTitle", "SANBONG PRO - Hệ Thống Đặt Sân Bóng Đá Trực Tuyến");
-        defaults.put("siteDescription", "Nền tảng kết nối trực tiếp cầu thủ và chủ sân bóng đá. Đặt sân tức thì, tra cứu số điện thoại chủ sân và xem định vị chính xác.");
+        defaults.put("siteName", "Sân Nhà");
+        defaults.put("siteBadge", "Football booking");
+        defaults.put("siteTitle", "Sân Nhà — Đặt sân bóng dễ dàng");
+        defaults.put("siteDescription", "Nền tảng đặt sân bóng đá công nghệ hàng đầu, kết nối cầu thủ đam mê với các cụm sân chất lượng cao tại Hà Nội và toàn quốc.");
         defaults.put("logoType", "icon");
         defaults.put("logoUrl", "");
-        defaults.put("phone", "0912 345 678");
-        defaults.put("email", "hotro@sanbongpro.vn");
-        defaults.put("address", "Hà Nội / TP. Hồ Chí Minh / Đà Nẵng");
+        defaults.put("heroBadge", "NỀN TẢNG ĐẶT SÂN BÓNG ĐÁ TRỰC TUYẾN 2026");
+        defaults.put("phone", "1900 6868 / 0901 234 567");
+        defaults.put("email", "hotro@sannha.vn");
+        defaults.put("supportEmail", "support@footballbooking.com");
+        defaults.put("address", "Hà Nội & TP. Hồ Chí Minh");
         defaults.put("workingHours", "06:00 - 23:00 (Tất cả các ngày)");
-        defaults.put("zaloUrl", "https://zalo.me/0912345678");
-        defaults.put("facebookUrl", "https://facebook.com/sanbongpro");
-        defaults.put("footerDescription", "Nền tảng kết nối trực tiếp cầu thủ và chủ sân bóng đá. Đặt sân tức thì, tra cứu số điện thoại chủ sân và xem định vị chính xác.");
-        defaults.put("copyrightText", "Bản quyền thuộc về hệ thống đặt sân bóng trực tuyến.");
-        defaults.put("announcementText", "🎉 Chào mừng bạn đến với hệ thống đặt sân bóng trực tuyến! Đặt sân nhanh chóng & tiện lợi.");
+        defaults.put("zaloUrl", "https://zalo.me/0901234567");
+        defaults.put("facebookUrl", "https://facebook.com/sannha");
+        defaults.put("footerDescription", "Nền tảng đặt sân bóng đá công nghệ hàng đầu, kết nối cầu thủ đam mê với các cụm sân chất lượng cao tại Hà Nội và toàn quốc.");
+        defaults.put("copyrightText", "Tất cả quyền được bảo lưu.");
+        defaults.put("announcementText", "Chào mừng bạn đến với Sân Nhà! Đặt sân nhanh chóng, giữ chỗ 5 phút & thanh toán cọc VietQR.");
         defaults.put("announcementEnabled", false);
         return defaults;
     }

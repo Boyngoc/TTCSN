@@ -88,12 +88,13 @@ public class SecurityConfig {
                         .requestMatchers("/api/health", "/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/contact").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/field-types", "/api/settings").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/field-types", "/api/settings", "/api/vietqr/banks").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/fields", "/api/fields/*",
                                 "/api/fields/*/reviews", "/api/fields/*/booked-slots").permitAll()
                         // ----- Chặn thô theo vai trò -----
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/owner/**").hasRole("OWNER")
+                        .requestMatchers(HttpMethod.POST, "/api/bookings", "/api/bookings/*/confirm-deposit", "/api/reviews").hasRole("USER")
                         .requestMatchers(HttpMethod.POST, "/api/fields").hasAnyRole("OWNER", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/fields/*").hasAnyRole("OWNER", "ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/fields/*").hasAnyRole("OWNER", "ADMIN")

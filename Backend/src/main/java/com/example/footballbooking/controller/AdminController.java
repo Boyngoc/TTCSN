@@ -2,6 +2,7 @@ package com.example.footballbooking.controller;
 
 import com.example.footballbooking.dto.ApiResponse;
 import com.example.footballbooking.dto.PageResponse;
+import com.example.footballbooking.dto.admin.ContactMessageResponse;
 import com.example.footballbooking.dto.admin.StatisticsResponse;
 import com.example.footballbooking.dto.admin.UpdateFieldStatusRequest;
 import com.example.footballbooking.dto.admin.UpdateUserStatusRequest;
@@ -74,6 +75,14 @@ public class AdminController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         return ResponseEntity.ok(ApiResponse.success(adminService.getBookings(PageRequest.of(page, size))));
+    }
+
+    @GetMapping("/contacts")
+    @Operation(summary = "Danh sách liên hệ / đăng ký đối tác từ trang chủ")
+    public ResponseEntity<ApiResponse<PageResponse<ContactMessageResponse>>> contacts(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(ApiResponse.success(adminService.getContactMessages(PageRequest.of(page, size))));
     }
 
     @PutMapping("/users/{id}/status")

@@ -113,6 +113,18 @@ export default function FieldsPage() {
   const [page, setPage] = useState(0)
   const [openDropdown, setOpenDropdown] = useState(null)
 
+  useEffect(() => {
+    const next = {
+      keyword: searchParams.get('keyword') || '',
+      address: searchParams.get('address') || '',
+      fieldType: searchParams.get('fieldType') || '',
+      priceRangeId: searchParams.get('priceRange') || '',
+    }
+    setFilters(next)
+    setApplied(next)
+    setPage(0)
+  }, [searchParams])
+
   const filterOptionsQuery = useFieldFilterOptions()
   const areas = filterOptionsQuery.data?.areas || []
   const fieldTypes = filterOptionsQuery.data?.fieldTypes || []
@@ -213,9 +225,11 @@ export default function FieldsPage() {
         )}
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="field-label">
+          <label className="field-label" htmlFor="filter-keyword">
             Từ khóa
             <input
+              id="filter-keyword"
+              name="keyword"
               className="input-control"
               placeholder="Tên sân, địa chỉ..."
               value={filters.keyword}
@@ -267,7 +281,7 @@ export default function FieldsPage() {
         </div>
 
         <div className="mt-4 flex justify-end">
-          <button className="btn-primary cursor-pointer" type="submit">
+          <button className="btn-primary w-full sm:w-auto cursor-pointer" type="submit">
             <Search size={17} />
             Áp dụng bộ lọc
           </button>
@@ -294,22 +308,26 @@ export default function FieldsPage() {
               <FieldCard key={field.id} field={field} bookingDate={bookingDate} />
             ))}
           </div>
-          <div className="mt-8 flex justify-center gap-3">
-            <button
-              className="btn-secondary"
-              disabled={page <= 0}
-              onClick={() => setPage((current) => current - 1)}
-            >
-              Trang trước
-            </button>
-            <button
-              className="btn-secondary"
-              disabled={page + 1 >= fields.data.totalPages}
-              onClick={() => setPage((current) => current + 1)}
-            >
-              Trang sau
-            </button>
-          </div>
+          {fields.data.totalPages > 1 && (
+            <div className="mt-8 flex justify-center gap-3">
+              <button
+                type="button"
+                className="btn-secondary cursor-pointer"
+                disabled={page <= 0}
+                onClick={() => setPage((current) => current - 1)}
+              >
+                Trang trước
+              </button>
+              <button
+                type="button"
+                className="btn-secondary cursor-pointer"
+                disabled={page + 1 >= fields.data.totalPages}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                Trang sau
+              </button>
+            </div>
+          )}
         </>
       ) : (
         <EmptyState title="Chưa tìm thấy sân phù hợp">Thử thay đổi từ khóa hoặc bộ lọc.</EmptyState>

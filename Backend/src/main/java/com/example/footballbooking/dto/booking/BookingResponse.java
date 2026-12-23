@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 /**
- * Thông tin booking trả về cho Client.
+ * Thông tin booking trả về cho Client, kèm thông tin giữ chỗ 5 phút và đặt cọc VietQR.
  */
 public record BookingResponse(
         Long id,
@@ -32,6 +32,21 @@ public record BookingResponse(
         LocalDateTime createdAt,
 
         /** Booking đã có đánh giá hay chưa — Frontend dựa vào đây để ẩn nút "Viết đánh giá". */
-        boolean reviewed
+        boolean reviewed,
+
+        /** Số tiền cần đặt cọc cho lượt đặt này. */
+        BigDecimal depositAmount,
+
+        /** Thời điểm hết hạn giữ chỗ 5 phút (nếu chưa xác nhận cọc sẽ tự hủy sau mốc này). */
+        LocalDateTime holdExpiresAt,
+
+        /** Người chơi đã bấm xác nhận đã chuyển khoản đặt cọc hay chưa. */
+        boolean depositConfirmed,
+
+        /** Thời điểm người chơi xác nhận đã đặt cọc. */
+        LocalDateTime depositConfirmedAt,
+
+        /** Thông tin tài khoản ngân hàng & mã VietQR của chủ sân để đặt cọc. */
+        DepositInfoResponse depositInfo
 ) {
 }

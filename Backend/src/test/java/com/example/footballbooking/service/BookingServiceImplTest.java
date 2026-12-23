@@ -31,6 +31,7 @@ import org.springframework.data.domain.PageRequest;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
@@ -62,6 +63,8 @@ class BookingServiceImplTest {
     private PaymentRepository paymentRepository;
     @Mock
     private ReviewRepository reviewRepository;
+    @Mock
+    private EmailNotificationService emailNotificationService;
 
     @InjectMocks
     private BookingServiceImpl bookingService;
@@ -81,6 +84,11 @@ class BookingServiceImplTest {
         User owner = new User();
         owner.setId(99L);
         owner.setFullName("Chủ sân");
+        owner.setBankCode("MB");
+        owner.setBankName("MBBank");
+        owner.setBankAccountNumber("0900000000");
+        owner.setBankAccountName("CHU SAN DEMO");
+        owner.setDepositPercent(30);
         Field field = new Field();
         field.setId(FIELD_ID);
         field.setName("Sân A");
@@ -249,6 +257,7 @@ class BookingServiceImplTest {
 
         assertThat(response.status()).isEqualTo(BookingStatus.REJECTED);
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.FAILED);
+        verify(emailNotificationService).notifyUserBookingRejected(any());
     }
 
     @Test
@@ -271,5 +280,111 @@ class BookingServiceImplTest {
     @DisplayName("Trạng thái booking theo giờ vẫn giữ đủ 5 giá trị hợp lệ")
     void bookingStatus_hasExpectedValues() {
         assertThat(List.of(BookingStatus.values())).hasSize(5);
+    }
+
+    @Test
+    @DisplayName("Đặt ca tạo mốc giữ chỗ 5 phút, tính 30% đặt cọc và sinh URL VietQR")
+    void create_setsFiveMinuteHoldAndVietQrDepositInfo() {
+        when(fieldRepository.findByIdForUpdate(FIELD_ID))
+                .thenReturn(Optional.of(sampleField(ActiveStatus.ACTIVE, "300000")));
+        when(bookingRepository.existsOverlappingBooking(eq(FIELD_ID), any(), any(), any(), any()))
+                .thenReturn(false);
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sampleUser()));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> {
+            Booking b = inv.getArgument(0);
+            b.setId(42L);
+            return b;
+        });
+
+        BookingResponse response = bookingService.create(USER_ID, request(LocalTime.of(17, 0), LocalTime.of(18, 30)));
+
+        assertThat(response.totalPrice()).isEqualByComparingTo("540000");
+        assertThat(response.depositAmount()).isEqualByComparingTo("162000");
+        assertThat(response.holdExpiresAt()).isNotNull().isAfter(LocalDateTime.now().plusMinutes(4));
+        assertThat(response.depositConfirmed()).isFalse();
+        assertThat(response.depositInfo()).isNotNull();
+        assertThat(response.depositInfo().configured()).isTrue();
+        assertThat(response.depositInfo().qrUrl()).contains("img.vietqr.io/image/MB-0900000000-compact2.png")
+                .contains("amount=162000");
+    }
+
+    @Test
+    @DisplayName("Đặt khung giờ vắt ngang giờ vàng (16:00 - 18:00): tính đúng 1h thường + 1h giờ vàng")
+    void create_straddlingPeakHours_proratesPrice() {
+        when(fieldRepository.findByIdForUpdate(FIELD_ID))
+                .thenReturn(Optional.of(sampleField(ActiveStatus.ACTIVE, "300000")));
+        when(bookingRepository.existsOverlappingBooking(eq(FIELD_ID), any(), any(), any(), any()))
+                .thenReturn(false);
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sampleUser()));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        BookingResponse response = bookingService.create(USER_ID, request(LocalTime.of(16, 0), LocalTime.of(18, 0)));
+
+        // 1h thường (300.000) + 1h giờ vàng (360.000) = 660.000đ
+        assertThat(response.totalPrice()).isEqualByComparingTo("660000");
+    }
+
+    @Test
+    @DisplayName("Xác nhận đã đặt cọc trong thời hạn 5 phút thành công")
+    void confirmDeposit_withinHoldWindow_marksConfirmed() {
+        Booking booking = sampleBooking(10L, BookingStatus.PENDING);
+        booking.setHoldExpiresAt(LocalDateTime.now().plusMinutes(3));
+        when(bookingRepository.findById(10L)).thenReturn(Optional.of(booking));
+        when(paymentRepository.findByBookingId(10L)).thenReturn(Optional.of(samplePayment(PaymentStatus.PENDING)));
+
+        BookingResponse response = bookingService.confirmDeposit(USER_ID, 10L);
+
+        assertThat(response.depositConfirmed()).isTrue();
+        assertThat(response.depositConfirmedAt()).isNotNull();
+        assertThat(response.holdExpiresAt()).isNull();
+        assertThat(response.status()).isEqualTo(BookingStatus.PENDING);
+        verify(emailNotificationService).notifyOwnerDepositConfirmed(any());
+    }
+
+    @Test
+    @DisplayName("Chủ sân xác nhận đơn → chuyển CONFIRMED, payment PAID và gửi email thông báo cho user")
+    void confirm_validOwner_setsConfirmedAndNotifiesUser() {
+        Payment payment = samplePayment(PaymentStatus.PENDING);
+        when(bookingRepository.findById(5L)).thenReturn(Optional.of(sampleBooking(5L, BookingStatus.PENDING)));
+        when(paymentRepository.findByBookingId(5L)).thenReturn(Optional.of(payment));
+
+        BookingResponse response = bookingService.confirm(99L, 5L);
+
+        assertThat(response.status()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PAID);
+        verify(emailNotificationService).notifyUserBookingConfirmed(any());
+    }
+
+    @Test
+    @DisplayName("Xác nhận đặt cọc khi đã quá 5 phút → tự động hủy đơn và ném 409 CONFLICT")
+    void confirmDeposit_afterHoldExpired_autoCancelsAndThrowsConflict() {
+        Booking booking = sampleBooking(11L, BookingStatus.PENDING);
+        booking.setHoldExpiresAt(LocalDateTime.now().minusSeconds(10));
+        Payment payment = samplePayment(PaymentStatus.PENDING);
+        when(bookingRepository.findById(11L)).thenReturn(Optional.of(booking));
+        when(paymentRepository.findByBookingId(11L)).thenReturn(Optional.of(payment));
+
+        assertThatThrownBy(() -> bookingService.confirmDeposit(USER_ID, 11L))
+                .isInstanceOf(ConflictException.class);
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.FAILED);
+    }
+
+    @Test
+    @DisplayName("Tự động hủy các đơn quá hạn 5 phút chưa xác nhận đặt cọc")
+    void expireOverdueBookings_cancelsExpiredUnconfirmedBookings() {
+        Booking expiredUnconfirmed = sampleBooking(12L, BookingStatus.PENDING);
+        expiredUnconfirmed.setHoldExpiresAt(LocalDateTime.now().minusMinutes(1));
+
+        Payment payment12 = samplePayment(PaymentStatus.PENDING);
+        when(bookingRepository.findExpiredPendingBookings(eq(BookingStatus.PENDING), any()))
+                .thenReturn(List.of(expiredUnconfirmed));
+        when(paymentRepository.findByBookingId(12L)).thenReturn(Optional.of(payment12));
+
+        int count = bookingService.expireOverdueBookings();
+
+        assertThat(count).isEqualTo(1);
+        assertThat(expiredUnconfirmed.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(payment12.getStatus()).isEqualTo(PaymentStatus.FAILED);
     }
 }

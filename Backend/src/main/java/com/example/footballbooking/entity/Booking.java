@@ -62,6 +62,18 @@ public class Booking {
     @Column(nullable = false)
     private BookingStatus status;
 
+    // Số tiền đặt cọc (mặc định tính theo % tiền cọc chủ sân cấu hình, ví dụ 30% tổng tiền)
+    @Column(name = "deposit_amount")
+    private BigDecimal depositAmount;
+
+    // Hạn chót giữ chỗ (5 phút kể từ khi tạo đơn); quá hạn chưa xác nhận cọc sẽ tự hủy
+    @Column(name = "hold_expires_at")
+    private LocalDateTime holdExpiresAt;
+
+    // Thời điểm người chơi bấm xác nhận đã chuyển khoản đặt cọc
+    @Column(name = "deposit_confirmed_at")
+    private LocalDateTime depositConfirmedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
@@ -140,5 +152,29 @@ public class Booking {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public BigDecimal getDepositAmount() {
+        return depositAmount;
+    }
+
+    public void setDepositAmount(BigDecimal depositAmount) {
+        this.depositAmount = depositAmount;
+    }
+
+    public LocalDateTime getHoldExpiresAt() {
+        return holdExpiresAt;
+    }
+
+    public void setHoldExpiresAt(LocalDateTime holdExpiresAt) {
+        this.holdExpiresAt = holdExpiresAt;
+    }
+
+    public LocalDateTime getDepositConfirmedAt() {
+        return depositConfirmedAt;
+    }
+
+    public void setDepositConfirmedAt(LocalDateTime depositConfirmedAt) {
+        this.depositConfirmedAt = depositConfirmedAt;
     }
 }

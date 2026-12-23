@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Collection;
 import java.util.List;
@@ -102,4 +103,18 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     BigDecimal sumTotalPriceInDateRange(@Param("statuses") Collection<BookingStatus> statuses,
                                         @Param("fromDate") LocalDate fromDate,
                                         @Param("toDate") LocalDate toDate);
+
+    /**
+     * Tìm các booking đang giữ chỗ (PENDING), chưa xác nhận đặt cọc và đã quá hạn 5 phút.
+     * Khi người chơi đã bấm xác nhận đặt cọc (depositConfirmedAt != null), đơn chuyển sang chờ chủ sân duyệt không giới hạn thời gian.
+     */
+    @Query("""
+            SELECT b FROM Booking b
+            WHERE b.status = :status
+              AND b.depositConfirmedAt IS NULL
+              AND b.holdExpiresAt IS NOT NULL
+              AND b.holdExpiresAt < :now
+            """)
+    List<Booking> findExpiredPendingBookings(@Param("status") BookingStatus status,
+                                             @Param("now") LocalDateTime now);
 }

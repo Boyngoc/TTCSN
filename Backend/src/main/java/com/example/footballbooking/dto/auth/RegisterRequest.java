@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Dữ liệu đăng ký tài khoản.
+ * Dữ liệu đăng ký tài khoản (yêu cầu mã OTP 6 chữ số đã gửi về Gmail).
  */
 public record RegisterRequest(
 
@@ -25,9 +25,17 @@ public record RegisterRequest(
         @Pattern(regexp = "^(0\\d{9})?$", message = "Số điện thoại phải gồm 10 chữ số bắt đầu bằng 0")
         String phone,
 
-        Role role
+        Role role,
+
+        @NotBlank(message = "Vui lòng nhập mã OTP xác thực email")
+        @Pattern(regexp = "^\\d{6}$", message = "Mã OTP phải gồm đúng 6 chữ số")
+        String otpCode
 ) {
     public RegisterRequest(String fullName, String email, String password, String phone) {
-        this(fullName, email, password, phone, Role.USER);
+        this(fullName, email, password, phone, Role.USER, null);
+    }
+
+    public RegisterRequest(String fullName, String email, String password, String phone, String otpCode) {
+        this(fullName, email, password, phone, Role.USER, otpCode);
     }
 }

@@ -8,7 +8,9 @@ import com.example.footballbooking.enums.Role;
 import com.example.footballbooking.enums.UserStatus;
 import com.example.footballbooking.repository.FieldRepository;
 import com.example.footballbooking.repository.FieldTypeRepository;
+import com.example.footballbooking.repository.SystemSettingRepository;
 import com.example.footballbooking.repository.UserRepository;
+import com.example.footballbooking.service.SystemSettingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
@@ -34,15 +36,21 @@ public class DataSeeder implements CommandLineRunner {
     private final UserRepository userRepository;
     private final FieldTypeRepository fieldTypeRepository;
     private final FieldRepository fieldRepository;
+    private final SystemSettingRepository systemSettingRepository;
+    private final SystemSettingService systemSettingService;
     private final PasswordEncoder passwordEncoder;
 
     public DataSeeder(UserRepository userRepository,
                       FieldTypeRepository fieldTypeRepository,
                       FieldRepository fieldRepository,
+                      SystemSettingRepository systemSettingRepository,
+                      SystemSettingService systemSettingService,
                       PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.fieldTypeRepository = fieldTypeRepository;
         this.fieldRepository = fieldRepository;
+        this.systemSettingRepository = systemSettingRepository;
+        this.systemSettingService = systemSettingService;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -51,7 +59,18 @@ public class DataSeeder implements CommandLineRunner {
         seedFieldTypes();
         User admin = seedUser("admin@footballbooking.com", "Quản trị viên", "Admin@123", Role.ADMIN);
         User owner = seedUser("owner@footballbooking.com", "Chủ sân demo", "Owner@123", Role.OWNER);
+        if (!owner.hasBankSettingsConfigured()) {
+            owner.setBankCode("MB");
+            owner.setBankName("MBBank");
+            owner.setBankAccountNumber("0900000000");
+            owner.setBankAccountName("CHU SAN DEMO");
+            owner.setDepositPercent(30);
+            userRepository.save(owner);
+        }
         seedUser("user@footballbooking.com", "Người dùng demo", "User@123", Role.USER);
+        if (!systemSettingRepository.existsById("site_settings")) {
+            systemSettingService.resetSiteSettings();
+        }
         // Đã xóa sân bóng Ngôi Sao mẫu, sử dụng danh sách 161 sân thực tế
         log.info("Đã khởi tạo dữ liệu mẫu (profile dev). Tài khoản admin: {}", admin.getEmail());
     }

@@ -4,32 +4,29 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
-  Flame,
   Headphones,
-  HelpCircle,
   Mail,
   MapPin,
   Phone,
+  QrCode,
   Search,
   ShieldCheck,
-  Sparkles,
   Star,
-  Trophy,
-  Users,
-  Zap
+  Zap,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import FieldCard from '../components/FieldCard.jsx'
+import { useSiteSettings } from '../contexts/SiteSettingsContext.jsx'
 import { useFields, useFieldTypes } from '../hooks/useApi.js'
 import { getErrorMessage } from '../services/api/client.js'
 import { contactApi } from '../services/api/resources.js'
 import { localToday } from '../utils/format.js'
 
 // Phân loại các quy mô sân bóng đá (Chuyên biệt 100% cho bóng đá)
-const FOOTBALL_TYPES = [
-  { id: '', name: 'Tất cả sân bóng', desc: '160+ cụm sân phủ khắp Hà Nội' },
+const getFootballTypes = (totalCount) => [
+  { id: '', name: 'Tất cả sân bóng', desc: `${totalCount} cụm sân đang hoạt động trên hệ thống` },
   { id: '1', name: 'Sân 5 người', desc: 'Mini phong trào, tốc độ cao' },
   { id: '2', name: 'Sân 7 người', desc: 'Quy mô phổ biến nhất bóng đá phủi' },
   { id: '3', name: 'Sân 11 người', desc: 'Tiêu chuẩn thi đấu giải lớn' },
@@ -105,7 +102,9 @@ const TESTIMONIALS = [
 
 export default function HomePage() {
   const navigate = useNavigate()
+  const { settings } = useSiteSettings()
   const [selectedType, setSelectedType] = useState('')
+  const primaryPhoneHref = (settings.phone || '').split('/')[0]?.replace(/\s+/g, '') || ''
 
   // State form tìm kiếm nhanh
   const [keyword, setKeyword] = useState('')
@@ -167,60 +166,104 @@ export default function HomePage() {
         {/* Họa tiết lưới sân bóng mờ nhẹ trang nhã */}
         <div className="absolute inset-0 opacity-40 pointer-events-none bg-[radial-gradient(#16a34a_1px,transparent_1px)] [background-size:28px_28px] dark:opacity-10" />
 
-        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center sm:text-left">
-          <div className="max-w-3xl">
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid items-center gap-10 lg:grid-cols-12">
+            <div className="text-center sm:text-left lg:col-span-7">
 
-            {/* Tag nhỏ trên cùng */}
-            <div className="inline-flex items-center rounded-full border border-emerald-200 bg-white/90 px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-pitch-700 shadow-sm backdrop-blur dark:border-emerald-800/60 dark:bg-slate-900/80 dark:text-emerald-300">
-              NỀN TẢNG ĐẶT SÂN BÓNG ĐÁ TRỰC TUYẾN 2026
+              {/* Tag nhỏ trên cùng (từ SQL system_settings) */}
+              {settings.heroBadge && (
+                <div className="inline-flex items-center rounded-full border border-emerald-200 bg-white/90 px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-pitch-700 shadow-sm backdrop-blur dark:border-emerald-800/60 dark:bg-slate-900/80 dark:text-emerald-300">
+                  {settings.heroBadge}
+                </div>
+              )}
+
+              {/* Tiêu đề chính lớn */}
+              <h1 className="mt-5 text-4xl font-black leading-[1.12] tracking-tight text-slate-950 dark:text-white sm:text-6xl">
+                Đặt sân bóng đá<br />
+                <span className="text-pitch-600 dark:text-pitch-400">trong 30 giây</span>
+              </h1>
+
+              {/* Mô tả: Chuyên biệt 100% cho bóng đá */}
+              <p className="mt-5 max-w-2xl text-base font-medium leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
+                Hệ thống kết nối {totalFieldsCount} cụm sân bóng đá cỏ nhân tạo và sân tiêu chuẩn trên toàn quốc. Đặt lịch online nhanh chóng, ca 90 phút cố định, giữ chỗ 5 phút với VietQR đặt cọc tức thì.
+              </p>
+
+              {/* 2 Nút hành động */}
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-4 sm:justify-start">
+                <a
+                  href="#tim-san-nhanh"
+                  className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-pitch-600 px-7 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-pitch-600/30 transition hover:bg-pitch-700 active:scale-95"
+                >
+                  <span>Tìm sân & Đặt ngay</span>
+                  <ArrowRight size={16} />
+                </a>
+                <Link
+                  to="/san"
+                  className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-bold text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  Xem tất cả {totalFieldsCount} sân bóng
+                </Link>
+              </div>
+
+              {/* Thanh thống kê uy tín (giữ 3 cột cân đối trên cả Mobile) */}
+              <div className="mt-10 grid max-w-lg grid-cols-3 gap-3 border-t border-emerald-200/80 pt-7 dark:border-slate-800 sm:gap-4">
+                <div>
+                  <span className="text-2xl font-black text-slate-950 dark:text-white sm:text-3xl">{totalFieldsCount}</span>
+                  <p className="mt-0.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 sm:text-xs">Sân bóng đối tác</p>
+                </div>
+                <div>
+                  <span className="text-2xl font-black text-slate-950 dark:text-white sm:text-3xl">9 Ca</span>
+                  <p className="mt-0.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 sm:text-xs">90 phút/ngày</p>
+                </div>
+                <div>
+                  <span className="flex items-center justify-center gap-1 text-2xl font-black text-amber-500 sm:justify-start sm:text-3xl">
+                    4.8 <Star size={18} fill="currentColor" />
+                  </span>
+                  <p className="mt-0.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 sm:text-xs">Đánh giá thực tế</p>
+                </div>
+              </div>
             </div>
 
-            {/* Tiêu đề chính lớn */}
-            <h1 className="mt-5 text-4xl sm:text-6xl font-black tracking-tight text-slate-950 dark:text-white leading-[1.12]">
-              Đặt sân bóng đá<br />
-              <span className="text-pitch-600 dark:text-pitch-400">trong 30 giây</span>
-            </h1>
-
-            {/* Mô tả: Chuyên biệt 100% cho bóng đá */}
-            <p className="mt-5 text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed font-medium max-w-2xl">
-              Hệ thống kết nối {totalFieldsCount} cụm sân bóng đá cỏ nhân tạo và sân tiêu chuẩn trên toàn quốc. Đặt lịch online nhanh chóng, ca 90 phút cố định, không lo trùng lịch, nhận xác nhận tức thì.
-            </p>
-
-            {/* 2 Nút hành động */}
-            <div className="mt-8 flex flex-wrap items-center justify-center sm:justify-start gap-4">
-              <a
-                href="#tim-san-nhanh"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-pitch-600 px-7 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-pitch-600/30 transition hover:bg-pitch-700 active:scale-95 cursor-pointer"
-              >
-                <span>Tìm sân & Đặt ngay</span>
-                <ArrowRight size={16} />
-              </a>
-              <Link
-                to="/san"
-                className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 hover:border-slate-400 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-              >
-                Xem tất cả {totalFieldsCount} sân bóng
-              </Link>
-            </div>
-
-            {/* Thanh thống kê uy tín */}
-            <div className="mt-12 grid grid-cols-1 gap-4 border-t border-emerald-200/80 pt-8 sm:grid-cols-3 max-w-lg dark:border-slate-800">
-              <div>
-                <span className="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white">{totalFieldsCount}</span>
-                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5">Sân bóng đối tác</p>
-              </div>
-              <div>
-                <span className="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white">9 Ca</span>
-                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5">90 phút cố định/ngày</p>
-              </div>
-              <div>
-                <span className="text-2xl sm:text-3xl font-black text-amber-500 flex items-center justify-center sm:justify-start gap-1">
-                  4.8 <Star size={18} fill="currentColor" />
+            {/* Thẻ tóm tắt quy trình nhanh bên phải trên Desktop */}
+            <div className="hidden lg:col-span-5 lg:block">
+              <div className="pitch-panel pitch-lines rounded-[2rem] p-7 text-white shadow-xl shadow-pitch-900/15">
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-bold text-emerald-50">
+                  <Clock size={14} /> Giữ chỗ 5 phút · Chống trùng lịch
                 </span>
-                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5">Đánh giá thực tế</p>
+                <h2 className="mt-4 text-2xl font-black leading-snug">
+                  Quét mã VietQR đặt cọc, nhận xác nhận ngay
+                </h2>
+                <div className="mt-6 space-y-3.5">
+                  <div className="flex items-center gap-3.5 rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-sm">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15">
+                      <Calendar size={18} />
+                    </span>
+                    <div>
+                      <p className="text-sm font-extrabold">9 ca cố định từ 06:00 – 23:00</p>
+                      <p className="text-xs text-emerald-100/85">Khung giờ vàng 17:00 – 21:30 (+20% minh bạch)</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3.5 rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-sm">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15">
+                      <QrCode size={18} />
+                    </span>
+                    <div>
+                      <p className="text-sm font-extrabold">Tự động sinh mã VietQR chủ sân</p>
+                      <p className="text-xs text-emerald-100/85">Tự điền sẵn số tiền cọc & mã đơn chuyển khoản</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3.5 rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-sm">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15">
+                      <ShieldCheck size={18} />
+                    </span>
+                    <div>
+                      <p className="text-sm font-extrabold">Tự hủy sau 5 phút nếu chưa cọc</p>
+                      <p className="text-xs text-emerald-100/85">Khung giờ tự động mở lại cho các đội bóng khác</p>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
-
           </div>
         </div>
       </section>
@@ -244,30 +287,34 @@ export default function HomePage() {
             <div className="space-y-4">
               {/* Tên sân bóng hoặc khu vực */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 dark:text-slate-300">
+                <label htmlFor="home-keyword" className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                   Tên sân bóng hoặc khu vực quận
                 </label>
                 <div className="relative">
-                  <MapPin size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-pitch-600" />
+                  <MapPin size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-pitch-600" />
                   <input
+                    id="home-keyword"
+                    name="keyword"
                     type="text"
                     value={keyword}
                     onChange={(e) => setKeyword(e.target.value)}
                     placeholder="Ví dụ: Sân Hà Trì, Cầu Giấy, Nam Từ Liêm, Xuân Phương, Thanh Liệt..."
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-10 pr-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-pitch-600 focus:bg-white focus:ring-4 focus:ring-pitch-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500 dark:focus:ring-pitch-950/50"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-3 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-pitch-600 focus:bg-white focus:ring-4 focus:ring-pitch-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-400 dark:focus:ring-pitch-950/50"
                   />
                 </div>
               </div>
 
               {/* Quy mô loại sân bóng */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 dark:text-slate-300">
+                <label htmlFor="home-fieldType" className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                   Quy mô sân bóng đá
                 </label>
                 <select
+                  id="home-fieldType"
+                  name="fieldType"
                   value={fieldType}
                   onChange={(e) => setFieldType(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-pitch-600 focus:bg-white focus:ring-4 focus:ring-pitch-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white cursor-pointer"
+                  className="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-pitch-600 focus:bg-white focus:ring-4 focus:ring-pitch-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:ring-pitch-950/50"
                 >
                   <option value="">Tất cả quy mô (Sân 5, Sân 7, Sân 11 người)</option>
                   {typesData?.map((t) => (
@@ -280,17 +327,19 @@ export default function HomePage() {
 
               {/* Chọn ngày đá bóng */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 dark:text-slate-300">
+                <label htmlFor="home-bookingDate" className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                   Chọn ngày đá bóng
                 </label>
                 <div className="relative">
-                  <Calendar size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-pitch-600" />
+                  <Calendar size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-pitch-600" />
                   <input
+                    id="home-bookingDate"
+                    name="bookingDate"
                     type="date"
                     min={localToday()}
                     value={bookingDate}
                     onChange={(e) => setBookingDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-10 pr-4 py-3 text-sm text-slate-900 outline-none transition focus:border-pitch-600 focus:bg-white focus:ring-4 focus:ring-pitch-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-3 pl-10 pr-4 text-sm text-slate-900 outline-none transition focus:border-pitch-600 focus:bg-white focus:ring-4 focus:ring-pitch-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:ring-pitch-950/50"
                   />
                 </div>
               </div>
@@ -318,7 +367,7 @@ export default function HomePage() {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 max-w-5xl mx-auto">
-            {FOOTBALL_TYPES.map((type) => {
+            {getFootballTypes(totalFieldsCount).map((type) => {
               const isSelected = selectedType === type.id
               return (
                 <button
@@ -514,33 +563,43 @@ export default function HomePage() {
                   Trở thành đối tác<br />hoặc cần hỗ trợ?
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-3 leading-6">
-                  Liên hệ với ban quản trị Sân Nhà để đưa cụm sân bóng của bạn lên hệ thống hoặc giải đáp bất kỳ thắc mắc nào về lịch đặt sân.
+                  Liên hệ với ban quản trị {settings.siteName || 'hệ thống'} để đưa cụm sân bóng của bạn lên hệ thống hoặc giải đáp bất kỳ thắc mắc nào về lịch đặt sân.
                 </p>
 
                 <div className="mt-8 space-y-4 text-xs sm:text-sm">
-                  <div className="flex items-center gap-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-pitch-50 text-pitch-700 border border-pitch-100 dark:bg-pitch-950/70 dark:text-pitch-300 dark:border-pitch-900/60">
-                      <Phone size={17} />
-                    </span>
-                    <div>
-                      <span className="text-slate-400 text-xs block">Hotline hỗ trợ:</span>
-                      <a href="tel:19006868" className="font-extrabold text-slate-900 hover:text-pitch-600 dark:text-white dark:hover:text-pitch-400">
-                        1900 6868 / 0901 234 567
-                      </a>
+                  {settings.phone && (
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-pitch-50 text-pitch-700 border border-pitch-100 dark:bg-pitch-950/70 dark:text-pitch-300 dark:border-pitch-900/60">
+                        <Phone size={17} />
+                      </span>
+                      <div>
+                        <span className="text-slate-400 text-xs block">Hotline hỗ trợ:</span>
+                        <a
+                          href={primaryPhoneHref ? `tel:${primaryPhoneHref}` : undefined}
+                          className="font-extrabold text-slate-900 hover:text-pitch-600 dark:text-white dark:hover:text-pitch-400"
+                        >
+                          {settings.phone}
+                        </a>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
-                  <div className="flex items-center gap-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-pitch-50 text-pitch-700 border border-pitch-100 dark:bg-pitch-950/70 dark:text-pitch-300 dark:border-pitch-900/60">
-                      <Mail size={17} />
-                    </span>
-                    <div>
-                      <span className="text-slate-400 text-xs block">Email tiếp nhận:</span>
-                      <a href="mailto:hotro@sannha.vn" className="font-extrabold text-slate-900 hover:text-pitch-600 dark:text-white dark:hover:text-pitch-400">
-                        hotro@sannha.vn
-                      </a>
+                  {settings.email && (
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-pitch-50 text-pitch-700 border border-pitch-100 dark:bg-pitch-950/70 dark:text-pitch-300 dark:border-pitch-900/60">
+                        <Mail size={17} />
+                      </span>
+                      <div>
+                        <span className="text-slate-400 text-xs block">Email tiếp nhận:</span>
+                        <a
+                          href={`mailto:${settings.email}`}
+                          className="font-extrabold text-slate-900 hover:text-pitch-600 dark:text-white dark:hover:text-pitch-400"
+                        >
+                          {settings.email}
+                        </a>
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               </div>
 
@@ -556,10 +615,12 @@ export default function HomePage() {
                   <form onSubmit={handleContactSubmit} className="space-y-4">
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 dark:text-slate-300">
+                        <label htmlFor="contact-fullName" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                           Họ tên *
                         </label>
                         <input
+                          id="contact-fullName"
+                          name="contactFullName"
                           type="text"
                           required
                           value={contactForm.fullName}
@@ -569,10 +630,12 @@ export default function HomePage() {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 dark:text-slate-300">
+                        <label htmlFor="contact-phone" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                           Số điện thoại *
                         </label>
                         <input
+                          id="contact-phone"
+                          name="contactPhone"
                           type="tel"
                           required
                           value={contactForm.phone}
@@ -584,10 +647,12 @@ export default function HomePage() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 dark:text-slate-300">
+                      <label htmlFor="contact-role" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                         Bạn là:
                       </label>
                       <select
+                        id="contact-role"
+                        name="contactRole"
                         value={contactForm.role}
                         onChange={(e) => setContactForm({ ...contactForm, role: e.target.value })}
                         className="input-control cursor-pointer"
@@ -598,10 +663,12 @@ export default function HomePage() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 dark:text-slate-300">
+                      <label htmlFor="contact-message" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                         Nội dung tin nhắn
                       </label>
                       <textarea
+                        id="contact-message"
+                        name="contactMessage"
                         rows={3}
                         value={contactForm.message}
                         onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}

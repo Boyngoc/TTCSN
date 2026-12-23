@@ -5,6 +5,7 @@ const query = (params) => Object.fromEntries(Object.entries(params).filter(([, v
 
 export const authApi = {
   login: (credentials) => apiClient.post('/auth/login', credentials),
+  sendOtp: (email) => apiClient.post('/auth/send-otp', { email }).then((response) => response.data),
   register: (payload) => unwrap(apiClient.post('/auth/register', payload)),
 }
 
@@ -25,10 +26,24 @@ export const bookingsApi = {
   detail: (id) => unwrap(apiClient.get(`/bookings/${id}`)),
   owner: (params = {}) => unwrap(apiClient.get('/owner/bookings', { params })),
   create: (payload) => unwrap(apiClient.post('/bookings', payload)),
+  confirmDeposit: (id) => unwrap(apiClient.post(`/bookings/${id}/confirm-deposit`)),
   cancel: (id) => unwrap(apiClient.post(`/bookings/${id}/cancel`)),
   confirm: (id) => unwrap(apiClient.post(`/owner/bookings/${id}/confirm`)),
   reject: (id) => unwrap(apiClient.post(`/owner/bookings/${id}/reject`)),
   complete: (id) => unwrap(apiClient.post(`/owner/bookings/${id}/complete`)),
+}
+
+export const paymentSettingsApi = {
+  banks: () => unwrap(apiClient.get('/vietqr/banks')),
+  getOwner: () => unwrap(apiClient.get('/owner/payment-settings')),
+  updateOwner: (payload) => unwrap(apiClient.put('/owner/payment-settings', payload)),
+}
+
+export const settingsApi = {
+  getPublic: () => unwrap(apiClient.get('/settings')),
+  getAdmin: () => unwrap(apiClient.get('/admin/settings')),
+  updateAdmin: (payload) => unwrap(apiClient.put('/admin/settings', payload)),
+  resetAdmin: () => unwrap(apiClient.post('/admin/settings/reset')),
 }
 
 export const contactApi = {
@@ -42,6 +57,7 @@ export const usersApi = {
 
 export const reviewsApi = {
   field: (id, params = {}) => unwrap(apiClient.get(`/fields/${id}/reviews`, { params })),
+  owner: (params = {}) => unwrap(apiClient.get('/owner/reviews', { params: query(params) })),
   create: (payload) => unwrap(apiClient.post('/reviews', payload)),
 }
 
@@ -51,6 +67,10 @@ export const adminApi = {
   owners: (params = {}) => unwrap(apiClient.get('/admin/owners', { params })),
   fields: (params = {}) => unwrap(apiClient.get('/admin/fields', { params })),
   bookings: (params = {}) => unwrap(apiClient.get('/admin/bookings', { params })),
+  contacts: (params = {}) => unwrap(apiClient.get('/admin/contacts', { params })),
+  getSmtpSettings: () => unwrap(apiClient.get('/admin/smtp-settings')),
+  updateSmtpSettings: (payload) => unwrap(apiClient.put('/admin/smtp-settings', payload)),
+  sendTestEmail: (toEmail) => apiClient.post('/admin/smtp-settings/test', { toEmail }).then((res) => res.data),
   updateUserStatus: (id, status) => unwrap(apiClient.put(`/admin/users/${id}/status`, { status })),
   updateFieldStatus: (id, status) => unwrap(apiClient.put(`/admin/fields/${id}/status`, { status })),
 }

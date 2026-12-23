@@ -69,4 +69,11 @@ public class BookingController {
         BookingResponse booking = bookingService.cancel(SecurityUtils.getCurrentUserId(), id);
         return ResponseEntity.ok(ApiResponse.success("Đã hủy lượt đặt", booking));
     }
+
+    @PostMapping("/{id}/confirm-deposit")
+    @Operation(summary = "Xác nhận đã chuyển khoản đặt cọc trong 5 phút giữ chỗ")
+    public ResponseEntity<ApiResponse<BookingResponse>> confirmDeposit(@PathVariable Long id) {
+        BookingResponse booking = bookingService.confirmDeposit(SecurityUtils.getCurrentUserId(), id);
+        return ResponseEntity.ok(ApiResponse.success("Đã xác nhận đặt cọc. Sân đang chờ chủ sân duyệt!", booking));
+    }
 }

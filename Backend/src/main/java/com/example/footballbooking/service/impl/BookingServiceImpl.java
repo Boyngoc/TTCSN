@@ -30,6 +30,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -79,7 +80,9 @@ public class BookingServiceImpl implements BookingService {
     }
 
     @Override
-    @Transactional
+    // READ_COMMITTED: bước dọn đơn quá hạn đọc dữ liệu TRƯỚC khi khóa sân. Với REPEATABLE_READ (mặc định
+    // của MySQL), bước kiểm tra trùng lịch sẽ dùng lại snapshot cũ đó và bỏ sót booking vừa được commit.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public BookingResponse create(Long userId, CreateBookingRequest request) {
         // (1) Kiểm tra tính hợp lệ của thời gian trước khi chạm database
         validateTime(request);

@@ -13,6 +13,10 @@ module.exports = {
       max_restarts: 10,
       restart_delay: 3000,
       max_memory_restart: '1G',
+      env: {
+        // Gio Viet Nam (giong Backend/Dockerfile): server chay UTC se kiem tra sai ca da qua gio trong ngay
+        TZ: 'Asia/Ho_Chi_Minh',
+      },
       // Spring Boot tu dong nap bien moi truong tu Backend/.env
       // (cau hinh spring.config.import: optional:file:.env[.properties])
     },
